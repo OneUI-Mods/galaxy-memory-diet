@@ -1,0 +1,181 @@
+#!/system/bin/sh
+# Galaxy Memory Diet の設定読み込み・安全適用・Slab 回収スクリプト
+MODDIR=${0%/*}
+CONF_DIR="/data/adb/galaxy_memory_diet"
+CONF_FILE="$CONF_DIR/config.conf"
+LOG_FILE="$MODDIR/last_apply.log"
+LOCK_DIR="$MODDIR/.apply.lock"
+REASON="${1:-manual}"
+
+# 既定値（速度とメモリ削減のバランスを最優先した推奨プロファイル）
+zram_algo="lz4"
+vm_swappiness="60"
+vm_vfs_cache_pressure="150"
+vm_page_cluster_zero="1"
+thp_madvise="1"
+max_cached_processes="48"
+disable_bg_tracing="1"
+
+# Slab（dentry/inode）のみを安全に解放する単独モード
+if [ "$REASON" = "drop-slab" ]; then
+    before_kb=$(awk '/^Slab:/{print $2}' /proc/meminfo 2>/dev/null)
+    before_avail=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo 2>/dev/null)
+    echo 2 > /proc/sys/vm/drop_caches 2>/dev/null || exit 1
+    after_kb=$(awk '/^Slab:/{print $2}' /proc/meminfo 2>/dev/null)
+    after_avail=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo 2>/dev/null)
+    freed_slab=$(( ${before_kb:-0} - ${after_kb:-0} ))
+    echo "SLAB_BEFORE_KB=${before_kb:-0}"
+    echo "SLAB_AFTER_KB=${after_kb:-0}"
+    echo "SLAB_FREED_KB=${freed_slab}"
+    echo "AVAIL_BEFORE_KB=${before_avail:-0}"
+    echo "AVAIL_AFTER_KB=${after_avail:-0}"
+    exit 0
+fi
+
+# 同時実行による ZRAM 再初期化の競合を防ぐ簡易ロック
+i=0
+while ! mkdir "$LOCK_DIR" 2>/dev/null; do
+    i=$((i + 1))
+    if [ "$i" -ge 30 ]; then
+        rm -rf "$LOCK_DIR"
+        mkdir "$LOCK_DIR" 2>/dev/null || exit 1
+        break
+    fi
+    sleep 1
+done
+trap 'rm -rf "$LOCK_DIR"' EXIT INT TERM
+
+# 設定ファイルを読み込み、安全な値のみ受け入れる
+if [ -f "$CONF_FILE" ]; then
+    while IFS='=' read -r raw_k raw_v; do
+        k=$(echo "$raw_k" | tr -d ' \t\r')
+        v=$(echo "$raw_v" | sed 's/#.*//' | tr -d ' \t\r')
+        [ -z "$k" ] && continue
+        case "$k" in
+            zram_algo)
+                case "$v" in
+                    lz4|zstd|lzo-rle|lzo|keep) zram_algo="$v" ;;
+                esac
+                ;;
+            vm_swappiness)
+                case "$v" in
+                    ''|*[!0-9]*) ;;
+                    *) [ "$v" -ge 0 ] && [ "$v" -le 130 ] && vm_swappiness="$v" ;;
+                esac
+                ;;
+            vm_vfs_cache_pressure)
+                case "$v" in
+                    ''|*[!0-9]*) ;;
+                    *) [ "$v" -ge 0 ] && [ "$v" -le 200 ] && vm_vfs_cache_pressure="$v" ;;
+                esac
+                ;;
+            vm_page_cluster_zero)
+                [ "$v" = "0" ] || [ "$v" = "1" ] && vm_page_cluster_zero="$v"
+                ;;
+            thp_madvise)
+                [ "$v" = "0" ] || [ "$v" = "1" ] && thp_madvise="$v"
+                ;;
+            max_cached_processes)
+                case "$v" in
+                    ''|*[!0-9]*) ;;
+                    *) [ "$v" -ge 0 ] && [ "$v" -le 1026 ] && max_cached_processes="$v" ;;
+                esac
+                ;;
+            disable_bg_tracing)
+                [ "$v" = "0" ] || [ "$v" = "1" ] && disable_bg_tracing="$v"
+                ;;
+        esac
+    done < "$CONF_FILE"
+fi
+
+{
+    echo "=== $(date '+%Y-%m-%d %H:%M:%S') apply ($REASON) ==="
+    echo "config: zram=$zram_algo swap=$vm_swappiness vfs=$vm_vfs_cache_pressure pc0=$vm_page_cluster_zero thp=$thp_madvise cached=$max_cached_processes notrace=$disable_bg_tracing"
+
+    # 1. VM パラメータ
+    if [ "$vm_swappiness" -gt 0 ]; then
+        sysctl -w "vm.swappiness=$vm_swappiness" 2>&1 || true
+    fi
+    if [ "$vm_vfs_cache_pressure" -gt 0 ]; then
+        sysctl -w "vm.vfs_cache_pressure=$vm_vfs_cache_pressure" 2>&1 || true
+    fi
+    if [ "$vm_page_cluster_zero" = "1" ]; then
+        sysctl -w vm.page-cluster=0 2>&1 || true
+    else
+        sysctl -w vm.page-cluster=3 2>&1 || true
+    fi
+
+    # 2. Transparent Huge Pages (THP)
+    if [ -w /sys/kernel/mm/transparent_hugepage/enabled ]; then
+        if [ "$thp_madvise" = "1" ]; then
+            echo madvise > /sys/kernel/mm/transparent_hugepage/enabled 2>/dev/null || true
+        else
+            echo always > /sys/kernel/mm/transparent_hugepage/enabled 2>/dev/null || true
+        fi
+        echo "thp: $(cat /sys/kernel/mm/transparent_hugepage/enabled 2>/dev/null)"
+    fi
+
+    # 3. キャッシュ済み背景プロセス上限
+    if [ "$max_cached_processes" -gt 0 ]; then
+        device_config put activity_manager max_cached_processes "$max_cached_processes" 2>/dev/null || true
+        echo "max_cached_processes: $max_cached_processes"
+    else
+        device_config delete activity_manager max_cached_processes 2>/dev/null || true
+        echo "max_cached_processes: stock (deleted override)"
+    fi
+
+    # 4. 常時 Perfetto / atrace の制御
+    if [ "$disable_bg_tracing" = "1" ]; then
+        setprop persist.traced.enable 0 2>/dev/null || true
+        setprop debug.atrace.tags.enableflags 0 2>/dev/null || true
+        stop traced 2>/dev/null || true
+        stop traced_probes 2>/dev/null || true
+        echo "bg_tracing: disabled (traced=$(getprop init.svc.traced))"
+    else
+        setprop persist.traced.enable 1 2>/dev/null || true
+        start traced 2>/dev/null || true
+        start traced_probes 2>/dev/null || true
+        echo "bg_tracing: enabled (traced=$(getprop init.svc.traced))"
+    fi
+
+    # 5. ZRAM 圧縮アルゴリズム切り替え（安全マージン確認・writeback 設定維持）
+    if [ "$zram_algo" = "keep" ]; then
+        echo "zram0: keep ($(cat /sys/block/zram0/comp_algorithm 2>/dev/null))"
+    elif [ ! -e /sys/block/zram0/comp_algorithm ]; then
+        echo "zram0: unavailable"
+    elif grep -q "\[$zram_algo\]" /sys/block/zram0/comp_algorithm 2>/dev/null; then
+        echo "zram0: already [$zram_algo]"
+    elif ! grep -qw "$zram_algo" /sys/block/zram0/comp_algorithm 2>/dev/null; then
+        echo "zram0: algorithm '$zram_algo' not supported by kernel"
+    else
+        DISKSIZE=$(cat /sys/block/zram0/disksize 2>/dev/null)
+        BACKING=$(cat /sys/block/zram0/backing_dev 2>/dev/null)
+        WB_EN=$(cat /sys/block/zram0/writeback_limit_enable 2>/dev/null)
+        WB_LIM=$(cat /sys/block/zram0/writeback_limit 2>/dev/null)
+        ZRAM_ORIG_BYTES=$(awk '{print $1}' /sys/block/zram0/mm_stat 2>/dev/null)
+        MEM_AVAIL_KB=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo 2>/dev/null)
+        ZRAM_ORIG_KB=$(( ${ZRAM_ORIG_BYTES:-0} / 1024 ))
+        NEED_KB=$(( ZRAM_ORIG_KB + 524288 ))
+        echo "zram0: switching -> $zram_algo (orig=${ZRAM_ORIG_KB}KB avail=${MEM_AVAIL_KB}KB)"
+        if [ "${MEM_AVAIL_KB:-0}" -le "$NEED_KB" ]; then
+            echo "zram0: skipped (insufficient MemAvailable for safe swapoff; will apply on next boot)"
+        elif swapoff /dev/block/zram0; then
+            echo 1 > /sys/block/zram0/reset
+            if [ -n "$BACKING" ] && [ "$BACKING" != "none" ] && [ -e "$BACKING" ]; then
+                echo "$BACKING" > /sys/block/zram0/backing_dev 2>/dev/null || true
+            fi
+            echo "$zram_algo" > /sys/block/zram0/comp_algorithm
+            echo "${DISKSIZE:-12884901888}" > /sys/block/zram0/disksize
+            [ -n "$WB_EN" ] && [ -w /sys/block/zram0/writeback_limit_enable ] && echo "$WB_EN" > /sys/block/zram0/writeback_limit_enable 2>/dev/null || true
+            [ -n "$WB_LIM" ] && [ -w /sys/block/zram0/writeback_limit ] && echo "$WB_LIM" > /sys/block/zram0/writeback_limit 2>/dev/null || true
+            mkswap /dev/block/zram0 >/dev/null
+            swapon /dev/block/zram0 -p 32758
+            echo "zram0: switched successfully -> $(cat /sys/block/zram0/comp_algorithm 2>/dev/null)"
+        else
+            echo "zram0: swapoff failed; kept existing zram0"
+        fi
+    fi
+
+    echo "done: MemAvailable=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)kB Slab=$(awk '/^Slab:/{print $2}' /proc/meminfo)kB"
+} > "$LOG_FILE" 2>&1
+chmod 0644 "$LOG_FILE" 2>/dev/null || true

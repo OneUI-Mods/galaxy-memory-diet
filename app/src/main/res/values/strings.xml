@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Galaxy Memory Diet</string>
+    <string name="brand">KernelSU Memory Tuner</string>
+    <string name="headline">メモリ軽量化・ZRAM 管理</string>
+    <string name="intro">機能を削らず、ZRAM 圧縮方式（速度と倍率のバランス）・カーネル VM・THP・キャッシュプロセス上限・常時トレースを安全に調整します。</string>
+
+    <string name="status_label">現在の状態</string>
+    <string name="btn_refresh">更新</string>
+    <string name="status_loading_title">読み込み中…</string>
+    <string name="status_loading_msg">Root 経由でモジュールとメモリ状態を取得しています</string>
+    <string name="status_no_root_title">Root 権限が必要です</string>
+    <string name="status_no_root_msg">KernelSU マネージャーでこのアプリにスーパーユーザー権限を許可してください。</string>
+    <string name="status_no_module_title">モジュール未導入</string>
+    <string name="status_no_module_msg">KernelSU マネージャーから galaxy-memory-diet ZIP を導入して再起動してください。</string>
+    <string name="status_disabled_title">モジュール無効中</string>
+    <string name="status_disabled_msg">KernelSU マネージャーで Galaxy Memory Diet を有効にしてください。</string>
+    <string name="status_active_title">最適化アクティブ</string>
+    <string name="status_active_msg">起動時に自動適用され、変更は即時反映されます。</string>
+
+    <string name="label_module">モジュール</string>
+    <string name="label_mem_avail">利用可能メモリ (MemAvailable)</string>
+    <string name="label_zram">ZRAM（方式 / 圧縮倍率 / 物理使用）</string>
+    <string name="label_slab">Slab / PageTables / THP</string>
+    <string name="label_vm">VM（swappiness / vfs / page-cluster）</string>
+    <string name="label_cached_trace">キャッシュ上限 / 常時 Perfetto</string>
+    <string name="value_unknown">—</string>
+    <string name="value_not_installed">未導入</string>
+    <string name="value_disabled">無効</string>
+    <string name="value_active_suffix">稼働中</string>
+    <string name="trace_stopped">停止中</string>
+    <string name="trace_running">稼働中</string>
+
+    <string name="section_zram_title">ZRAM 圧縮アルゴリズム</string>
+    <string name="section_zram_desc">圧縮倍率だけでなく展開速度（アプリ切替レスポンス）も考慮して選択できます。空きメモリが十分な場合のみ安全に即時切替します。</string>
+    <string name="zram_lz4">lz4（高速・推奨）</string>
+    <string name="zram_zstd">zstd（高圧縮）</string>
+    <string name="zram_lzo_rle">lzo-rle（標準）</string>
+    <string name="zram_keep">変更しない</string>
+
+    <string name="section_vm_title">VM・キャッシュプロセス調整</string>
+    <string name="section_vm_desc">ZRAM への退避バランス、F2FS Slab 回収、背景キャッシュプロセス上限を調整します。</string>
+    <string name="label_swappiness">vm.swappiness（推奨: 60）</string>
+    <string name="label_vfs_pressure">vm.vfs_cache_pressure（推奨: 150）</string>
+    <string name="label_max_cached">キャッシュプロセス上限 max_cached_processes（推奨: 48）</string>
+    <string name="cached_stock">標準に戻す</string>
+
+    <string name="section_toggles_title">個別最適化トグル</string>
+    <string name="section_toggles_desc">すべて機能削減なしで動作する安全項目です。切り替えると即時反映・再起動後も維持されます。</string>
+    <string name="feat_thp_title">THP を madvise 限定にする</string>
+    <string name="feat_thp_desc">Transparent Huge Pages による 2MB 単位の内部断片化（AnonHugePages 肥大）を防止します。</string>
+    <string name="feat_page_cluster_title">vm.page-cluster = 0（先読み無効）</string>
+    <string name="feat_page_cluster_desc">ZRAM からの無駄な隣接ページ先読みを止め、スワップ復帰時の遅延と余計なメモリ消費を減らします。</string>
+    <string name="feat_no_trace_title">常時 Perfetto / atrace を停止</string>
+    <string name="feat_no_trace_desc">バックグラウンドのバグレポート用常時トレース（traced 約 70MB＋毎フレーム記録負荷）を停止します。</string>
+
+    <string name="section_log_title">直近の適用ログ</string>
+    <string name="log_empty">まだ適用ログがありません。</string>
+
+    <string name="btn_reapply">今すぐ再適用</string>
+    <string name="btn_drop_slab">Slab 回収</string>
+    <string name="footer_safety_note">すべての変更は設定ファイルに保存され、アンインストール時に標準設定へ安全に復帰します。</string>
+
+    <string name="msg_applying">設定を適用中…</string>
+    <string name="msg_applied">設定を反映しました</string>
+    <string name="msg_apply_failed">適用に失敗しました: %1$s</string>
+    <string name="msg_dropping_slab">不要な Slab（dentry/inode）を回収中…</string>
+    <string name="msg_slab_freed">Slab を %1$d MB 解放しました（現在 Slab: %2$d MB）</string>
+    <string name="msg_slab_no_change">回収対象の余剰 Slab はありませんでした（現在 Slab: %1$d MB）</string>
+</resources>

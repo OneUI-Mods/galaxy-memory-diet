@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Galaxy Memory Diet</string>
+    <string name="brand">KernelSU Memory Tuner</string>
+    <string name="headline">Memory Diet &amp; ZRAM Control</string>
+    <string name="intro">Safely reduce RAM and kernel overhead without disabling features: tune ZRAM speed/ratio, VM parameters, THP, cached process cap, and background tracing.</string>
+
+    <string name="status_label">Live Status</string>
+    <string name="btn_refresh">Refresh</string>
+    <string name="status_loading_title">Loading…</string>
+    <string name="status_loading_msg">Reading module and kernel memory state via root</string>
+    <string name="status_no_root_title">Root Required</string>
+    <string name="status_no_root_msg">Grant superuser access to this app in KernelSU Manager.</string>
+    <string name="status_no_module_title">Module Not Installed</string>
+    <string name="status_no_module_msg">Flash the galaxy-memory-diet ZIP in KernelSU Manager and reboot.</string>
+    <string name="status_disabled_title">Module Disabled</string>
+    <string name="status_disabled_msg">Enable Galaxy Memory Diet in KernelSU Manager.</string>
+    <string name="status_active_title">Optimization Active</string>
+    <string name="status_active_msg">Applied automatically at boot; changes take effect immediately.</string>
+
+    <string name="label_module">Module</string>
+    <string name="label_mem_avail">Available RAM (MemAvailable)</string>
+    <string name="label_zram">ZRAM (Algo / Ratio / Physical)</string>
+    <string name="label_slab">Slab / PageTables / THP</string>
+    <string name="label_vm">VM (swappiness / vfs / page-cluster)</string>
+    <string name="label_cached_trace">Cached Cap / Bg Perfetto</string>
+    <string name="value_unknown">—</string>
+    <string name="value_not_installed">Not installed</string>
+    <string name="value_disabled">Disabled</string>
+    <string name="value_active_suffix">Active</string>
+    <string name="trace_stopped">Stopped</string>
+    <string name="trace_running">Running</string>
+
+    <string name="section_zram_title">ZRAM Compression Algorithm</string>
+    <string name="section_zram_desc">Balance decompression speed (app-switch latency) and ratio. Switches live only when enough MemAvailable headroom exists.</string>
+    <string name="zram_lz4">lz4 (Fast · Recommended)</string>
+    <string name="zram_zstd">zstd (Max Ratio)</string>
+    <string name="zram_lzo_rle">lzo-rle (Stock)</string>
+    <string name="zram_keep">Keep Stock</string>
+
+    <string name="section_vm_title">VM &amp; Cached Process Tuning</string>
+    <string name="section_vm_desc">Control ZRAM swap balance, F2FS inode/dentry slab reclaim, and background cached process cap.</string>
+    <string name="label_swappiness">vm.swappiness (Recommended: 60)</string>
+    <string name="label_vfs_pressure">vm.vfs_cache_pressure (Recommended: 150)</string>
+    <string name="label_max_cached">max_cached_processes (Recommended: 48)</string>
+    <string name="cached_stock">Reset Stock</string>
+
+    <string name="section_toggles_title">Individual Optimizations</string>
+    <string name="section_toggles_desc">Zero-feature-loss kernel toggles. Applied live and persisted across reboots.</string>
+    <string name="feat_thp_title">Restrict THP to madvise</string>
+    <string name="feat_thp_desc">Prevents 2 MB Transparent Huge Page fragmentation across background processes.</string>
+    <string name="feat_page_cluster_title">vm.page-cluster = 0</string>
+    <string name="feat_page_cluster_desc">Disables swap readahead for faster ZRAM page-in latency and lower memory overhead.</string>
+    <string name="feat_no_trace_title">Stop Always-On Perfetto / atrace</string>
+    <string name="feat_no_trace_desc">Stops background bugreport tracing (~70 MB traced ring buffer + per-frame trace_marker overhead).</string>
+
+    <string name="section_log_title">Last Apply Log</string>
+    <string name="log_empty">No apply log yet.</string>
+
+    <string name="btn_reapply">Reapply Now</string>
+    <string name="btn_drop_slab">Drop Slab</string>
+    <string name="footer_safety_note">All settings are saved to /data/adb/galaxy_memory_diet/config.conf and cleanly restored on uninstall.</string>
+
+    <string name="msg_applying">Applying settings…</string>
+    <string name="msg_applied">Settings applied</string>
+    <string name="msg_apply_failed">Apply failed: %1$s</string>
+    <string name="msg_dropping_slab">Reclaiming stale slab caches…</string>
+    <string name="msg_slab_freed">Reclaimed %1$d MB slab (Current Slab: %2$d MB)</string>
+    <string name="msg_slab_no_change">No excess slab reclaimed (Current Slab: %1$d MB)</string>
+</resources>
