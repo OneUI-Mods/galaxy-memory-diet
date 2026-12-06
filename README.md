@@ -22,11 +22,12 @@ Samsung Galaxy（KernelSU 環境）向けに、**機能削減なしで RAM 使�
 - **安全なアンインストール**
   - モジュール削除時の `uninstall.sh` で `max_cached_processes`・THP・`traced` を標準設定へ戻します。
 
-## 構成
+## 構成・対応環境
 
+- **対応環境**: Samsung Galaxy / One UI（Android 17 / API 37 以降、KernelSU 環境）
 - `module/`: KernelSU モジュール本体（`module.prop`, `customize.sh`, `service.sh`, `action.sh`, `apply.sh`, `uninstall.sh`）
-- `app/`: Material 3 管理アプリ（`net.ryuya_dev.galaxymemorydiet`）
-- `scripts/build-zip.py`: KernelSU 用 ZIP・署名済み APK・`SHA256SUMS.txt` を `dist/` へ生成
+- `app/`: Kotlin 製 Material 3 管理アプリ（`net.ryuya_dev.galaxymemorydiet`）
+- `scripts/build-zip.py`: KernelSU 用 ZIP・署名済み release APK・`SHA256SUMS.txt` を `dist/` へ生成
 
 ## ビルド
 

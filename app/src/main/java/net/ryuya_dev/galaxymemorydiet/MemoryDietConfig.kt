@@ -1,0 +1,145 @@
+package net.ryuya_dev.galaxymemorydiet
+
+/**
+ * Galaxy Memory Diet の設定モデル。
+ * module/apply.sh のバリデーション仕様と完全に一致する制約を保持する。
+ */
+data class MemoryDietConfig(
+    val zramAlgo: String = DEFAULT_ZRAM_ALGO,
+    val vmSwappiness: Int = DEFAULT_SWAPPINESS,
+    val vmVfsCachePressure: Int = DEFAULT_VFS_CACHE_PRESSURE,
+    val vmPageClusterZero: Boolean = DEFAULT_PAGE_CLUSTER_ZERO,
+    val thpMadvise: Boolean = DEFAULT_THP_MADVISE,
+    val maxCachedProcesses: Int = DEFAULT_MAX_CACHED_PROCESSES,
+    val disableBgTracing: Boolean = DEFAULT_DISABLE_BG_TRACING,
+) {
+    /**
+     * 不正な値を安全域へ正規化したコピーを返す。
+     */
+    fun normalized(): MemoryDietConfig =
+        MemoryDietConfig(
+            zramAlgo = if (zramAlgo in VALID_ZRAM_ALGOS) zramAlgo else DEFAULT_ZRAM_ALGO,
+            vmSwappiness =
+                if (vmSwappiness in MIN_SWAPPINESS..MAX_SWAPPINESS) vmSwappiness
+                else DEFAULT_SWAPPINESS,
+            vmVfsCachePressure =
+                if (vmVfsCachePressure in MIN_VFS_CACHE_PRESSURE..MAX_VFS_CACHE_PRESSURE) {
+                    vmVfsCachePressure
+                } else {
+                    DEFAULT_VFS_CACHE_PRESSURE
+                },
+            vmPageClusterZero = vmPageClusterZero,
+            thpMadvise = thpMadvise,
+            maxCachedProcesses =
+                if (maxCachedProcesses in MIN_MAX_CACHED_PROCESSES..MAX_MAX_CACHED_PROCESSES) {
+                    maxCachedProcesses
+                } else {
+                    DEFAULT_MAX_CACHED_PROCESSES
+                },
+            disableBgTracing = disableBgTracing,
+        )
+
+    /**
+     * config.conf へ保存可能な key=value 形式文字列へ変換する。
+     */
+    fun serialize(): String {
+        val safe = normalized()
+        return buildString {
+            append("# Galaxy Memory Diet 設定ファイル\n")
+            append("zram_algo=").append(safe.zramAlgo).append('\n')
+            append("vm_swappiness=").append(safe.vmSwappiness).append('\n')
+            append("vm_vfs_cache_pressure=").append(safe.vmVfsCachePressure).append('\n')
+            append("vm_page_cluster_zero=").append(if (safe.vmPageClusterZero) "1" else "0").append('\n')
+            append("thp_madvise=").append(if (safe.thpMadvise) "1" else "0").append('\n')
+            append("max_cached_processes=").append(safe.maxCachedProcesses).append('\n')
+            append("disable_bg_tracing=").append(if (safe.disableBgTracing) "1" else "0").append('\n')
+        }
+    }
+
+    companion object {
+        /** 許可される ZRAM 圧縮アルゴリズム指定値。 */
+        val VALID_ZRAM_ALGOS: Set<String> = setOf("lz4", "zstd", "lzo-rle", "lzo", "keep")
+
+        const val DEFAULT_ZRAM_ALGO = "lz4"
+        const val DEFAULT_SWAPPINESS = 60
+        const val DEFAULT_VFS_CACHE_PRESSURE = 150
+        const val DEFAULT_PAGE_CLUSTER_ZERO = true
+        const val DEFAULT_THP_MADVISE = true
+        const val DEFAULT_MAX_CACHED_PROCESSES = 48
+        const val DEFAULT_DISABLE_BG_TRACING = true
+
+        const val MIN_SWAPPINESS = 0
+        const val MAX_SWAPPINESS = 130
+        const val MIN_VFS_CACHE_PRESSURE = 0
+        const val MAX_VFS_CACHE_PRESSURE = 200
+        const val MIN_MAX_CACHED_PROCESSES = 0
+        const val MAX_MAX_CACHED_PROCESSES = 1026
+
+        private val WHITESPACE_REGEX = Regex("[\\s\\r]+")
+
+        /**
+         * 速度とメモリ削減のバランスを重視した既定設定を返す。
+         */
+        fun defaults(): MemoryDietConfig = MemoryDietConfig()
+
+        /**
+         * config.conf のテキスト内容を安全にパースし、不正値は既定値へフォールバックする。
+         */
+        fun parse(rawText: String?): MemoryDietConfig {
+            if (rawText.isNullOrEmpty()) return defaults()
+
+            var zramAlgo = DEFAULT_ZRAM_ALGO
+            var swappiness = DEFAULT_SWAPPINESS
+            var vfsPressure = DEFAULT_VFS_CACHE_PRESSURE
+            var pageClusterZero = DEFAULT_PAGE_CLUSTER_ZERO
+            var thpMadvise = DEFAULT_THP_MADVISE
+            var maxCached = DEFAULT_MAX_CACHED_PROCESSES
+            var disableBgTracing = DEFAULT_DISABLE_BG_TRACING
+
+            for (line in rawText.lineSequence()) {
+                val clean = line.substringBefore('#')
+                val eqIdx = clean.indexOf('=')
+                if (eqIdx <= 0) continue
+
+                val key = clean.substring(0, eqIdx).replace(WHITESPACE_REGEX, "")
+                val value = clean.substring(eqIdx + 1).replace(WHITESPACE_REGEX, "")
+                if (key.isEmpty() || value.isEmpty()) continue
+
+                when (key) {
+                    "zram_algo" -> if (value in VALID_ZRAM_ALGOS) zramAlgo = value
+                    "vm_swappiness" ->
+                        parseIntInRange(value, MIN_SWAPPINESS, MAX_SWAPPINESS)?.let {
+                            swappiness = it
+                        }
+                    "vm_vfs_cache_pressure" ->
+                        parseIntInRange(value, MIN_VFS_CACHE_PRESSURE, MAX_VFS_CACHE_PRESSURE)
+                            ?.let { vfsPressure = it }
+                    "vm_page_cluster_zero" ->
+                        if (value == "0" || value == "1") pageClusterZero = value == "1"
+                    "thp_madvise" -> if (value == "0" || value == "1") thpMadvise = value == "1"
+                    "max_cached_processes" ->
+                        parseIntInRange(value, MIN_MAX_CACHED_PROCESSES, MAX_MAX_CACHED_PROCESSES)
+                            ?.let { maxCached = it }
+                    "disable_bg_tracing" ->
+                        if (value == "0" || value == "1") disableBgTracing = value == "1"
+                }
+            }
+
+            return MemoryDietConfig(
+                zramAlgo = zramAlgo,
+                vmSwappiness = swappiness,
+                vmVfsCachePressure = vfsPressure,
+                vmPageClusterZero = pageClusterZero,
+                thpMadvise = thpMadvise,
+                maxCachedProcesses = maxCached,
+                disableBgTracing = disableBgTracing,
+            ).normalized()
+        }
+
+        private fun parseIntInRange(raw: String, min: Int, max: Int): Int? {
+            if (raw.isEmpty() || !raw.all { it in '0'..'9' }) return null
+            val parsed = raw.toIntOrNull() ?: return null
+            return parsed.takeIf { it in min..max }
+        }
+    }
+}
