@@ -128,6 +128,7 @@ class MemoryDietRepository {
             if [ -f '$CONF_FILE' ]; then cat '$CONF_FILE' 2>/dev/null; fi
             echo '$MARKER_END_CONF'
             echo '$MARKER_BEGIN_LOG'
+            if [ -n "${'$'}ACTIVE_DIR" ] && [ -f "${'$'}ACTIVE_DIR/early_zram.log" ]; then cat "${'$'}ACTIVE_DIR/early_zram.log" 2>/dev/null; fi
             if [ -n "${'$'}ACTIVE_DIR" ] && [ -f "${'$'}ACTIVE_DIR/last_apply.log" ]; then tail -n 25 "${'$'}ACTIVE_DIR/last_apply.log" 2>/dev/null; fi
             echo '$MARKER_END_LOG'
             """.trimIndent()
