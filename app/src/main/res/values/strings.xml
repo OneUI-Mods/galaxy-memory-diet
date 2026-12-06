@@ -32,7 +32,7 @@
     <string name="trace_running">稼働中</string>
 
     <string name="section_zram_title">ZRAM 圧縮アルゴリズム</string>
-    <string name="section_zram_desc">圧縮倍率だけでなく展開速度（アプリ切替レスポンス）も考慮して選択できます。空きメモリが十分な場合のみ安全に即時切替します。</string>
+    <string name="section_zram_desc">圧縮倍率だけでなく展開速度（アプリ切替レスポンス）も考慮して選択できます。Samsung VLU 稼働時はカーネル保護のため次回起動時（post-fs-data）に安全適用されます。</string>
     <string name="zram_lz4">lz4（高速・推奨）</string>
     <string name="zram_zstd">zstd（高圧縮）</string>
     <string name="zram_lzo_rle">lzo-rle（標準）</string>
@@ -63,6 +63,7 @@
 
     <string name="msg_applying">設定を適用中…</string>
     <string name="msg_applied">設定を反映しました</string>
+    <string name="msg_applied_zram_next_boot">設定を保存しました（VLU 保護のため ZRAM 切替は次回再起動時に安全適用されます）</string>
     <string name="msg_apply_failed">適用に失敗しました: %1$s</string>
     <string name="msg_dropping_slab">不要な Slab（dentry/inode）を回収中…</string>
     <string name="msg_slab_freed">Slab を %1$d MB 解放しました（現在 Slab: %2$d MB）</string>

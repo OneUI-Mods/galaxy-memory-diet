@@ -290,7 +290,15 @@ class MainActivity : AppCompatActivity() {
                 setBusy(isBusy = false)
                 renderSnapshot(snapshot)
                 if (applyResult.isSuccess) {
-                    showSnack(getString(R.string.msg_applied))
+                    val deferredZram =
+                        reason == "zram-change" &&
+                            snapshot.lastApplyLog.contains("safe apply on next boot")
+                    showSnack(
+                        getString(
+                            if (deferredZram) R.string.msg_applied_zram_next_boot
+                            else R.string.msg_applied,
+                        ),
+                    )
                 } else {
                     showSnack(getString(R.string.msg_apply_failed, applyResult.errorSummary()))
                 }

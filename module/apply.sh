@@ -115,12 +115,25 @@ fi
         echo "thp: $(cat /sys/kernel/mm/transparent_hugepage/enabled 2>/dev/null)"
     fi
 
-    # 3. キャッシュ済み背景プロセス上限
+    # 3. キャッシュ済み背景プロセス上限（起動直後の Binder 準備待ちリトライ付き）
     if [ "$max_cached_processes" -gt 0 ]; then
-        device_config put activity_manager max_cached_processes "$max_cached_processes" 2>/dev/null || true
-        echo "max_cached_processes: $max_cached_processes"
+        dc_ok=0
+        dc_try=0
+        while [ "$dc_try" -lt 5 ]; do
+            if device_config put activity_manager max_cached_processes "$max_cached_processes" >/dev/null 2>&1; then
+                dc_ok=1
+                break
+            fi
+            dc_try=$((dc_try + 1))
+            sleep 2
+        done
+        if [ "$dc_ok" = "1" ]; then
+            echo "max_cached_processes: $max_cached_processes"
+        else
+            echo "max_cached_processes: failed to set $max_cached_processes"
+        fi
     else
-        device_config delete activity_manager max_cached_processes 2>/dev/null || true
+        device_config delete activity_manager max_cached_processes >/dev/null 2>&1 || true
         echo "max_cached_processes: stock (deleted override)"
     fi
 
@@ -138,18 +151,24 @@ fi
         echo "bg_tracing: enabled (traced=$(getprop init.svc.traced))"
     fi
 
-    # 5. ZRAM 圧縮アルゴリズム切り替え（安全マージン確認・writeback 設定維持）
+    # 5. ZRAM 圧縮アルゴリズム切り替え（Samsung VLU 安全ガード・空きメモリ確認付き）
+    VLU_ACTIVE=$(cat /sys/block/zram0/vlu_init 2>/dev/null | tr -d ' \t\r\n')
+    BACKING_NOW=$(cat /sys/block/zram0/backing_dev 2>/dev/null | tr -d ' \t\r\n')
     if [ "$zram_algo" = "keep" ]; then
         echo "zram0: keep ($(cat /sys/block/zram0/comp_algorithm 2>/dev/null))"
     elif [ ! -e /sys/block/zram0/comp_algorithm ]; then
         echo "zram0: unavailable"
     elif grep -q "\[$zram_algo\]" /sys/block/zram0/comp_algorithm 2>/dev/null; then
-        echo "zram0: already [$zram_algo]"
+        echo "zram0: already [$zram_algo] (vlu=${VLU_ACTIVE:-0})"
     elif ! grep -qw "$zram_algo" /sys/block/zram0/comp_algorithm 2>/dev/null; then
         echo "zram0: algorithm '$zram_algo' not supported by kernel"
+    elif [ "$VLU_ACTIVE" = "1" ] || echo "$BACKING_NOW" | grep -q '^/dev/block/dm-'; then
+        # Samsung VLU Swap（vlu_init=1 / dm-vlu_swap）稼働中の live reset は
+        # zram_vlu_deinit() 後に zram_wb_available() で NULL 参照パニックを起こすため禁止し、
+        # 次回起動時の post-fs-data.sh で安全に事前設定する。
+        echo "zram0: VLU active (vlu=${VLU_ACTIVE:-0}, backing=${BACKING_NOW:-none}); saved '$zram_algo' for safe apply on next boot (post-fs-data)"
     else
         DISKSIZE=$(cat /sys/block/zram0/disksize 2>/dev/null)
-        BACKING=$(cat /sys/block/zram0/backing_dev 2>/dev/null)
         WB_EN=$(cat /sys/block/zram0/writeback_limit_enable 2>/dev/null)
         WB_LIM=$(cat /sys/block/zram0/writeback_limit 2>/dev/null)
         ZRAM_ORIG_BYTES=$(awk '{print $1}' /sys/block/zram0/mm_stat 2>/dev/null)
@@ -161,15 +180,19 @@ fi
             echo "zram0: skipped (insufficient MemAvailable for safe swapoff; will apply on next boot)"
         elif swapoff /dev/block/zram0; then
             echo 1 > /sys/block/zram0/reset
-            if [ -n "$BACKING" ] && [ "$BACKING" != "none" ] && [ -e "$BACKING" ]; then
-                echo "$BACKING" > /sys/block/zram0/backing_dev 2>/dev/null || true
+            if [ -n "$BACKING_NOW" ] && [ "$BACKING_NOW" != "none" ] && [ -e "$BACKING_NOW" ]; then
+                echo "$BACKING_NOW" > /sys/block/zram0/backing_dev 2>/dev/null || true
             fi
             echo "$zram_algo" > /sys/block/zram0/comp_algorithm
             echo "${DISKSIZE:-12884901888}" > /sys/block/zram0/disksize
             [ -n "$WB_EN" ] && [ -w /sys/block/zram0/writeback_limit_enable ] && echo "$WB_EN" > /sys/block/zram0/writeback_limit_enable 2>/dev/null || true
             [ -n "$WB_LIM" ] && [ -w /sys/block/zram0/writeback_limit ] && echo "$WB_LIM" > /sys/block/zram0/writeback_limit 2>/dev/null || true
-            mkswap /dev/block/zram0 >/dev/null
-            swapon /dev/block/zram0 -p 32758
+            MKSWAP_BIN="/system/bin/mkswap"
+            [ -x "$MKSWAP_BIN" ] || MKSWAP_BIN="mkswap"
+            SWAPON_BIN="/system/bin/swapon"
+            [ -x "$SWAPON_BIN" ] || SWAPON_BIN="swapon"
+            "$MKSWAP_BIN" /dev/block/zram0 >/dev/null
+            "$SWAPON_BIN" /dev/block/zram0 -p 32758 2>/dev/null || "$SWAPON_BIN" /dev/block/zram0
             echo "zram0: switched successfully -> $(cat /sys/block/zram0/comp_algorithm 2>/dev/null)"
         else
             echo "zram0: swapoff failed; kept existing zram0"
