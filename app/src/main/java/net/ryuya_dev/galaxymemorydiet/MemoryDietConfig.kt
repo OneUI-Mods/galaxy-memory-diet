@@ -12,6 +12,7 @@ data class MemoryDietConfig(
     val thpMadvise: Boolean = DEFAULT_THP_MADVISE,
     val maxCachedProcesses: Int = DEFAULT_MAX_CACHED_PROCESSES,
     val disableBgTracing: Boolean = DEFAULT_DISABLE_BG_TRACING,
+    val ramOnlyZram: Boolean = DEFAULT_RAM_ONLY_ZRAM,
 ) {
     /**
      * 不正な値を安全域へ正規化したコピーを返す。
@@ -37,6 +38,7 @@ data class MemoryDietConfig(
                     DEFAULT_MAX_CACHED_PROCESSES
                 },
             disableBgTracing = disableBgTracing,
+            ramOnlyZram = ramOnlyZram,
         )
 
     /**
@@ -53,6 +55,7 @@ data class MemoryDietConfig(
             append("thp_madvise=").append(if (safe.thpMadvise) "1" else "0").append('\n')
             append("max_cached_processes=").append(safe.maxCachedProcesses).append('\n')
             append("disable_bg_tracing=").append(if (safe.disableBgTracing) "1" else "0").append('\n')
+            append("ram_only_zram=").append(if (safe.ramOnlyZram) "1" else "0").append('\n')
         }
     }
 
@@ -67,6 +70,7 @@ data class MemoryDietConfig(
         const val DEFAULT_THP_MADVISE = true
         const val DEFAULT_MAX_CACHED_PROCESSES = 48
         const val DEFAULT_DISABLE_BG_TRACING = true
+        const val DEFAULT_RAM_ONLY_ZRAM = false
 
         const val MIN_SWAPPINESS = 0
         const val MAX_SWAPPINESS = 130
@@ -95,6 +99,7 @@ data class MemoryDietConfig(
             var thpMadvise = DEFAULT_THP_MADVISE
             var maxCached = DEFAULT_MAX_CACHED_PROCESSES
             var disableBgTracing = DEFAULT_DISABLE_BG_TRACING
+            var ramOnlyZram = DEFAULT_RAM_ONLY_ZRAM
 
             for (line in rawText.lineSequence()) {
                 val clean = line.substringBefore('#')
@@ -122,6 +127,8 @@ data class MemoryDietConfig(
                             ?.let { maxCached = it }
                     "disable_bg_tracing" ->
                         if (value == "0" || value == "1") disableBgTracing = value == "1"
+                    "ram_only_zram" ->
+                        if (value == "0" || value == "1") ramOnlyZram = value == "1"
                 }
             }
 
@@ -133,6 +140,7 @@ data class MemoryDietConfig(
                 thpMadvise = thpMadvise,
                 maxCachedProcesses = maxCached,
                 disableBgTracing = disableBgTracing,
+                ramOnlyZram = ramOnlyZram,
             ).normalized()
         }
 

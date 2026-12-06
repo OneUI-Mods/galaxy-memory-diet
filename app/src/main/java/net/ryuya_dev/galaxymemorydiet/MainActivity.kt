@@ -70,6 +70,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var switchThpMadvise: MaterialSwitch
     private lateinit var switchPageClusterZero: MaterialSwitch
     private lateinit var switchDisableBgTracing: MaterialSwitch
+    private lateinit var switchRamOnlyZram: MaterialSwitch
 
     private lateinit var logText: MaterialTextView
     private lateinit var reapplyButton: MaterialButton
@@ -165,6 +166,8 @@ class MainActivity : AppCompatActivity() {
             addToggleRow(R.string.feat_page_cluster_title, R.string.feat_page_cluster_desc)
         switchDisableBgTracing =
             addToggleRow(R.string.feat_no_trace_title, R.string.feat_no_trace_desc)
+        switchRamOnlyZram =
+            addToggleRow(R.string.feat_ram_only_zram_title, R.string.feat_ram_only_zram_desc)
     }
 
     private fun addToggleRow(titleRes: Int, descRes: Int): MaterialSwitch {
@@ -251,6 +254,16 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
+        switchRamOnlyZram.setOnCheckedChangeListener { _, isChecked ->
+            if (bindingUi || isChecked == currentConfig.ramOnlyZram) {
+                return@setOnCheckedChangeListener
+            }
+            applyUpdatedConfig(
+                currentConfig.copy(ramOnlyZram = isChecked),
+                "toggle-ram-only-zram",
+            )
+        }
+
         reapplyButton.setOnClickListener { runReapply() }
         dropSlabButton.setOnClickListener { runDropSlab() }
     }
@@ -290,12 +303,12 @@ class MainActivity : AppCompatActivity() {
                 setBusy(isBusy = false)
                 renderSnapshot(snapshot)
                 if (applyResult.isSuccess) {
-                    val deferredZram =
+                    val vluKept =
                         reason == "zram-change" &&
-                            snapshot.lastApplyLog.contains("safe apply on next boot")
+                            snapshot.lastApplyLog.contains("enable ram_only_zram")
                     showSnack(
                         getString(
-                            if (deferredZram) R.string.msg_applied_zram_next_boot
+                            if (vluKept) R.string.msg_applied_zram_next_boot
                             else R.string.msg_applied,
                         ),
                     )
@@ -501,6 +514,7 @@ class MainActivity : AppCompatActivity() {
             switchThpMadvise.isChecked = cfg.thpMadvise
             switchPageClusterZero.isChecked = cfg.vmPageClusterZero
             switchDisableBgTracing.isChecked = cfg.disableBgTracing
+            switchRamOnlyZram.isChecked = cfg.ramOnlyZram
         } finally {
             bindingUi = false
         }
@@ -532,6 +546,7 @@ class MainActivity : AppCompatActivity() {
         switchThpMadvise.isEnabled = ready
         switchPageClusterZero.isEnabled = ready
         switchDisableBgTracing.isEnabled = ready
+        switchRamOnlyZram.isEnabled = ready
 
         reapplyButton.isEnabled = ready
         dropSlabButton.isEnabled = ready

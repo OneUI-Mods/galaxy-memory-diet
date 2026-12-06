@@ -20,6 +20,7 @@ class MemoryDietConfigTest {
         assertTrue(cfg.thpMadvise)
         assertEquals(48, cfg.maxCachedProcesses)
         assertTrue(cfg.disableBgTracing)
+        assertFalse(cfg.ramOnlyZram)
     }
 
     @Test
@@ -34,6 +35,7 @@ class MemoryDietConfigTest {
             thp_madvise=0
             max_cached_processes=64
             disable_bg_tracing=0
+            ram_only_zram=1
             """.trimIndent()
 
         val cfg = MemoryDietConfig.parse(raw)
@@ -44,6 +46,7 @@ class MemoryDietConfigTest {
         assertFalse(cfg.thpMadvise)
         assertEquals(64, cfg.maxCachedProcesses)
         assertFalse(cfg.disableBgTracing)
+        assertTrue(cfg.ramOnlyZram)
     }
 
     @Test
@@ -73,6 +76,7 @@ class MemoryDietConfigTest {
                 thpMadvise = true,
                 maxCachedProcesses = 0,
                 disableBgTracing = false,
+                ramOnlyZram = true,
             )
         assertEquals(original, MemoryDietConfig.parse(original.serialize()))
     }

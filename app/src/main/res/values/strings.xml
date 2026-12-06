@@ -32,7 +32,7 @@
     <string name="trace_running">稼働中</string>
 
     <string name="section_zram_title">ZRAM 圧縮アルゴリズム</string>
-    <string name="section_zram_desc">圧縮倍率だけでなく展開速度（アプリ切替レスポンス）も考慮して選択できます。Samsung VLU 稼働時はカーネル保護のため次回起動時（post-fs-data）に安全適用されます。</string>
+    <string name="section_zram_desc">圧縮倍率だけでなく展開速度（アプリ切替レスポンス）も考慮して選択できます。VLU 搭載機で即時切替するには下の「RAM 専用 ZRAM モード」をオンにしてください（QPaCE ハードウェア圧縮は維持されます）。</string>
     <string name="zram_lz4">lz4（高速・推奨）</string>
     <string name="zram_zstd">zstd（高圧縮）</string>
     <string name="zram_lzo_rle">lzo-rle（標準）</string>
@@ -53,6 +53,8 @@
     <string name="feat_page_cluster_desc">ZRAM からの無駄な隣接ページ先読みを止め、スワップ復帰時の遅延と余計なメモリ消費を減らします。</string>
     <string name="feat_no_trace_title">常時 Perfetto / atrace を停止</string>
     <string name="feat_no_trace_desc">バックグラウンドのバグレポート用常時トレース（traced 約 70MB＋毎フレーム記録負荷）を停止します。</string>
+    <string name="feat_ram_only_zram_title">RAM 専用 ZRAM モード（VLU オフで即時切替）</string>
+    <string name="feat_ram_only_zram_desc">初期設定オフ。オンにすると RAM Plus の NAND 退避（VLU）を無効化し、QPaCE ハードウェア圧縮を活かしたままパニックなしで ZRAM 圧縮方式を即時切替できます。</string>
 
     <string name="section_log_title">直近の適用ログ</string>
     <string name="log_empty">まだ適用ログがありません。</string>
@@ -63,7 +65,7 @@
 
     <string name="msg_applying">設定を適用中…</string>
     <string name="msg_applied">設定を反映しました</string>
-    <string name="msg_applied_zram_next_boot">設定を保存しました（VLU 保護のため ZRAM 切替は次回再起動時に安全適用されます）</string>
+    <string name="msg_applied_zram_next_boot">設定を保存しました（VLU 保護のため維持中。切り替えるには RAM 専用 ZRAM モードをオンにしてください）</string>
     <string name="msg_apply_failed">適用に失敗しました: %1$s</string>
     <string name="msg_dropping_slab">不要な Slab（dentry/inode）を回収中…</string>
     <string name="msg_slab_freed">Slab を %1$d MB 解放しました（現在 Slab: %2$d MB）</string>

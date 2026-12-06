@@ -15,6 +15,7 @@ vm_page_cluster_zero="1"
 thp_madvise="1"
 max_cached_processes="48"
 disable_bg_tracing="1"
+ram_only_zram="0"
 
 # Slab（dentry/inode）のみを安全に解放する単独モード
 if [ "$REASON" = "drop-slab" ]; then
@@ -84,13 +85,16 @@ if [ -f "$CONF_FILE" ]; then
             disable_bg_tracing)
                 [ "$v" = "0" ] || [ "$v" = "1" ] && disable_bg_tracing="$v"
                 ;;
+            ram_only_zram)
+                [ "$v" = "0" ] || [ "$v" = "1" ] && ram_only_zram="$v"
+                ;;
         esac
     done < "$CONF_FILE"
 fi
 
 {
     echo "=== $(date '+%Y-%m-%d %H:%M:%S') apply ($REASON) ==="
-    echo "config: zram=$zram_algo swap=$vm_swappiness vfs=$vm_vfs_cache_pressure pc0=$vm_page_cluster_zero thp=$thp_madvise cached=$max_cached_processes notrace=$disable_bg_tracing"
+    echo "config: zram=$zram_algo swap=$vm_swappiness vfs=$vm_vfs_cache_pressure pc0=$vm_page_cluster_zero thp=$thp_madvise cached=$max_cached_processes notrace=$disable_bg_tracing ramonly=$ram_only_zram"
 
     # 1. VM パラメータ
     if [ "$vm_swappiness" -gt 0 ]; then
@@ -151,22 +155,66 @@ fi
         echo "bg_tracing: enabled (traced=$(getprop init.svc.traced))"
     fi
 
-    # 5. ZRAM 圧縮アルゴリズム切り替え（Samsung VLU 安全ガード・空きメモリ確認付き）
+    # 5. ZRAM 圧縮アルゴリズム切り替え（Samsung VLU 安全ガード / RAM 専用 ZRAM モード対応）
     VLU_ACTIVE=$(cat /sys/block/zram0/vlu_init 2>/dev/null | tr -d ' \t\r\n')
     BACKING_NOW=$(cat /sys/block/zram0/backing_dev 2>/dev/null | tr -d ' \t\r\n')
-    if [ "$zram_algo" = "keep" ]; then
+    IS_VLU_BACKED=0
+    if [ "$VLU_ACTIVE" = "1" ] || echo "$BACKING_NOW" | grep -q '^/dev/block/dm-'; then
+        IS_VLU_BACKED=1
+    fi
+
+    if [ "$zram_algo" = "keep" ] && [ "$ram_only_zram" != "1" ]; then
         echo "zram0: keep ($(cat /sys/block/zram0/comp_algorithm 2>/dev/null))"
     elif [ ! -e /sys/block/zram0/comp_algorithm ]; then
         echo "zram0: unavailable"
+    elif [ "$zram_algo" != "keep" ] && ! grep -qw "$zram_algo" /sys/block/zram0/comp_algorithm 2>/dev/null; then
+        echo "zram0: algorithm '$zram_algo' not supported by kernel"
+    elif [ "$ram_only_zram" = "1" ]; then
+        # RAM 専用 ZRAM モード:
+        # backing_dev（VLU / RAM Plus NAND 退避）を再接続せず純粋な RAM ZRAM として再構築する。
+        # zram->backing_dev == NULL となるため zram_wb_available() での NULL 参照パニックは起きず、
+        # QPaCE ハードウェア圧縮（zram->use_qpace）も reset を跨いでそのまま維持される。
+        TARGET_ALGO="$zram_algo"
+        if [ "$TARGET_ALGO" = "keep" ]; then
+            TARGET_ALGO=$(awk '{for(i=1;i<=NF;i++) if($i ~ /^\[.*\]$/){gsub(/[\[\]]/,"",$i); print $i; exit}}' /sys/block/zram0/comp_algorithm 2>/dev/null)
+            [ -n "$TARGET_ALGO" ] || TARGET_ALGO="lz4"
+        fi
+        if grep -q "\[$TARGET_ALGO\]" /sys/block/zram0/comp_algorithm 2>/dev/null && [ "$IS_VLU_BACKED" = "0" ] && { [ -z "$BACKING_NOW" ] || [ "$BACKING_NOW" = "none" ]; }; then
+            echo "zram0: already ram-only [$TARGET_ALGO]"
+        else
+            DISKSIZE=$(cat /sys/block/zram0/disksize 2>/dev/null)
+            ZRAM_ORIG_BYTES=$(awk '{print $1}' /sys/block/zram0/mm_stat 2>/dev/null)
+            MEM_AVAIL_KB=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo 2>/dev/null)
+            ZRAM_ORIG_KB=$(( ${ZRAM_ORIG_BYTES:-0} / 1024 ))
+            NEED_KB=$(( ZRAM_ORIG_KB + 524288 ))
+            echo "zram0: switching to ram-only [$TARGET_ALGO] (orig=${ZRAM_ORIG_KB}KB avail=${MEM_AVAIL_KB}KB prev_vlu=${VLU_ACTIVE:-0})"
+            if [ "${MEM_AVAIL_KB:-0}" -le "$NEED_KB" ]; then
+                echo "zram0: skipped (insufficient MemAvailable for safe swapoff; will apply on next boot)"
+            else
+                SWAPOFF_BIN="/system/bin/swapoff"
+                [ -x "$SWAPOFF_BIN" ] || SWAPOFF_BIN="swapoff"
+                MKSWAP_BIN="/system/bin/mkswap"
+                [ -x "$MKSWAP_BIN" ] || MKSWAP_BIN="mkswap"
+                SWAPON_BIN="/system/bin/swapon"
+                [ -x "$SWAPON_BIN" ] || SWAPON_BIN="swapon"
+                if "$SWAPOFF_BIN" /dev/block/zram0; then
+                    echo 1 > /sys/block/zram0/reset
+                    echo "$TARGET_ALGO" > /sys/block/zram0/comp_algorithm
+                    echo "${DISKSIZE:-12884901888}" > /sys/block/zram0/disksize
+                    "$MKSWAP_BIN" /dev/block/zram0 >/dev/null
+                    "$SWAPON_BIN" /dev/block/zram0 -p 32758 2>/dev/null || "$SWAPON_BIN" /dev/block/zram0
+                    echo "zram0: ram-only active -> $(cat /sys/block/zram0/comp_algorithm 2>/dev/null) (backing=$(cat /sys/block/zram0/backing_dev 2>/dev/null), vlu=$(cat /sys/block/zram0/vlu_init 2>/dev/null || echo 0))"
+                else
+                    echo "zram0: swapoff failed; kept existing zram0"
+                fi
+            fi
+        fi
     elif grep -q "\[$zram_algo\]" /sys/block/zram0/comp_algorithm 2>/dev/null; then
         echo "zram0: already [$zram_algo] (vlu=${VLU_ACTIVE:-0})"
-    elif ! grep -qw "$zram_algo" /sys/block/zram0/comp_algorithm 2>/dev/null; then
-        echo "zram0: algorithm '$zram_algo' not supported by kernel"
-    elif [ "$VLU_ACTIVE" = "1" ] || echo "$BACKING_NOW" | grep -q '^/dev/block/dm-'; then
+    elif [ "$IS_VLU_BACKED" = "1" ]; then
         # Samsung VLU Swap（vlu_init=1 / dm-vlu_swap）稼働中の live reset は
-        # zram_vlu_deinit() 後に zram_wb_available() で NULL 参照パニックを起こすため禁止し、
-        # 次回起動時の post-fs-data.sh で安全に事前設定する。
-        echo "zram0: VLU active (vlu=${VLU_ACTIVE:-0}, backing=${BACKING_NOW:-none}); saved '$zram_algo' for safe apply on next boot (post-fs-data)"
+        # zram_vlu_deinit() 後に zram_wb_available() で NULL 参照パニックを起こすため禁止する。
+        echo "zram0: VLU active (vlu=${VLU_ACTIVE:-0}, backing=${BACKING_NOW:-none}); keeping stock VLU (enable ram_only_zram to switch without VLU)"
     else
         DISKSIZE=$(cat /sys/block/zram0/disksize 2>/dev/null)
         WB_EN=$(cat /sys/block/zram0/writeback_limit_enable 2>/dev/null)
