@@ -1,12 +1,17 @@
 # Galaxy Memory Diet
 
+[日本語](README.md) · [English](README.en.md)
+
 Samsung Galaxy（KernelSU 環境）向けに、**機能削減なしで RAM 使用量とスワップ応答速度を両立**する KernelSU モジュール＋Material 3 管理アプリです。
 
 ## 主な機能
 
-- **ZRAM 圧縮アルゴリズム切替**（既定: `lz4`）
+- **ZRAM 圧縮アルゴリズム切替 & Samsung VLU 安全保護**（既定: `lz4`）
   - 圧縮倍率だけでなく展開速度も重視した `lz4` を既定とし、`zstd`（高圧縮）・`lzo-rle`（標準）・`keep`（変更しない）をアプリから安全に切り替え可能。
-  - `swapoff` 前に `MemAvailable` の安全マージン（`ZRAM orig + 512 MB`）を確認し、`backing_dev` / `disksize` / `writeback_limit` を保持したまま再構築します。
+  - 起動初期（`post-fs-data` 段階）で Samsung VLU 未アタッチ状態の `zram0` を安全に再初期化して指定アルゴリズムへ切り替えます。Samsung VLU Swap（RAM Plus の NAND 退避）が既に稼働している場合は、ライブ再初期化によるカーネルパニックを防ぐため純正 VLU を保護します。
+- **RAM 専用 ZRAM モード（`ram_only_zram`、既定オフ）**
+  - オンにすると RAM Plus の NAND 退避（VLU）を無効化して純粋な RAM 専用 ZRAM として運用し、QPaCE ハードウェア圧縮を維持したまま、パニックなしで ZRAM 圧縮アルゴリズムを即時切り替えできます。
+  - ライブ再構築時は `swapoff` 前に `MemAvailable` の安全マージン（`ZRAM orig + 512 MB`）を確認したうえで安全に再初期化します。
 - **カーネル VM チューニング**
   - `vm.swappiness`（推奨: `60`）
   - `vm.vfs_cache_pressure`（推奨: `150`）
@@ -25,7 +30,7 @@ Samsung Galaxy（KernelSU 環境）向けに、**機能削減なしで RAM 使�
 ## 構成・対応環境
 
 - **対応環境**: Samsung Galaxy / One UI（Android 17 / API 37 以降、KernelSU 環境）
-- `module/`: KernelSU モジュール本体（`module.prop`, `customize.sh`, `service.sh`, `action.sh`, `apply.sh`, `uninstall.sh`）
+- `module/`: KernelSU モジュール本体（`module.prop`, `customize.sh`, `post-fs-data.sh`, `service.sh`, `action.sh`, `apply.sh`, `uninstall.sh`）
 - `app/`: Kotlin 製 Material 3 管理アプリ（`net.ryuya_dev.galaxymemorydiet`）
 - `scripts/build-zip.py`: KernelSU 用 ZIP・署名済み release APK・`SHA256SUMS.txt` を `dist/` へ生成
 
@@ -37,6 +42,6 @@ python3 scripts/build-zip.py
 ```
 
 生成物:
-- `dist/galaxy-memory-diet-v1.0.0.zip`（KernelSU マネージャーから導入）
-- `dist/galaxy-memory-diet-v1.0.0-release.apk`（管理アプリ）
+- `dist/galaxy-memory-diet-<version>.zip`（KernelSU マネージャーから導入）
+- `dist/galaxy-memory-diet-<version>-release.apk`（管理アプリ）
 - `dist/SHA256SUMS.txt`
