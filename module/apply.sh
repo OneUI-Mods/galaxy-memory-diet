@@ -33,18 +33,59 @@ if [ "$REASON" = "drop-slab" ]; then
     exit 0
 fi
 
-# 同時実行による ZRAM 再初期化の競合を防ぐ簡易ロック
+# 呼び出し元（管理アプリの su など）から切り離した子プロセスで本処理を実行する。
+# アプリのタイムアウトやアプリ終了で呼び出し元が kill されても、swapoff → reset → swapon の
+# 途中で止まって zram0 がスワップ無しのまま残ることを防ぐ。呼び出し元は完了を待って終了コードを返す。
+if [ "$GMD_APPLY_CHILD" != "1" ]; then
+    export GMD_APPLY_CHILD=1
+    if command -v setsid >/dev/null 2>&1; then
+        setsid sh "$0" "$@" </dev/null >/dev/null 2>&1 &
+    else
+        sh "$0" "$@" </dev/null >/dev/null 2>&1 &
+    fi
+    child=$!
+    wait "$child"
+    rc=$?
+    if [ "$rc" -eq 75 ]; then
+        echo "ERROR: another apply is still running (lock busy for 600s)" >&2
+    elif [ "$rc" -ne 0 ]; then
+        grep '^ERROR:' "$LOG_FILE" >&2 2>/dev/null || echo "ERROR: apply exited with $rc" >&2
+    fi
+    exit "$rc"
+fi
+
+# アプリのプロセスグループ（cgroup）ごと kill されても巻き込まれないよう、ルート cgroup へ移動する（ベストエフォート）
+echo $$ > /sys/fs/cgroup/cgroup.procs 2>/dev/null || true
+echo $$ > /acct/cgroup.procs 2>/dev/null || true
+
+# 同時実行による ZRAM 再初期化の競合を防ぐロック。
+# 保持者が生存中は奪わない（長い swapoff 中の二重再初期化を防ぐ）。保持者が死んでいる場合のみ引き継ぐ。
+BOOT_ID=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
 i=0
 while ! mkdir "$LOCK_DIR" 2>/dev/null; do
+    holder=$(cat "$LOCK_DIR/pid" 2>/dev/null)
+    holder_boot=$(cat "$LOCK_DIR/boot_id" 2>/dev/null)
     i=$((i + 1))
-    if [ "$i" -ge 30 ]; then
-        rm -rf "$LOCK_DIR"
-        mkdir "$LOCK_DIR" 2>/dev/null || exit 1
-        break
+    # 前回起動時の残骸 / pid 未記録のまま数秒経過 / 保持者が既に終了 → 古いロックとして引き継ぐ
+    if [ -n "$holder" ] && [ "$holder_boot" != "$BOOT_ID" ]; then
+        rm -rf "$LOCK_DIR"; continue
+    fi
+    if [ -z "$holder" ] && [ "$i" -ge 5 ]; then
+        rm -rf "$LOCK_DIR"; continue
+    fi
+    if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; then
+        rm -rf "$LOCK_DIR"; continue
+    fi
+    if [ "$i" -ge 600 ]; then
+        # 実行中の適用のログを壊さないよう、ログには書かず専用の終了コードで知らせる
+        exit 75
     fi
     sleep 1
 done
-trap 'rm -rf "$LOCK_DIR"' EXIT INT TERM
+echo "$BOOT_ID" > "$LOCK_DIR/boot_id"
+echo $$ > "$LOCK_DIR/pid"
+trap 'rm -rf "$LOCK_DIR"' EXIT
+trap 'exit 1' INT TERM HUP
 
 # 設定ファイルを読み込み、安全な値のみ受け入れる
 if [ -f "$CONF_FILE" ]; then
@@ -92,29 +133,46 @@ if [ -f "$CONF_FILE" ]; then
     done < "$CONF_FILE"
 fi
 
+# 失敗を数えて終了コードへ反映する
+fail=0
+ng() {
+    echo "ERROR: $*"
+    fail=$((fail + 1))
+}
+
+# zram0 を指定アルゴリズムで再構築した結果を検証する
+verify_zram() {
+    if ! grep -q "\[$1\]" /sys/block/zram0/comp_algorithm 2>/dev/null; then
+        ng "zram0: algorithm is $(cat /sys/block/zram0/comp_algorithm 2>/dev/null), expected [$1]"
+    fi
+    if ! grep -q '^/dev/block/zram0[[:space:]]' /proc/swaps 2>/dev/null; then
+        ng "zram0: not active in /proc/swaps after rebuild (swap is OFF)"
+    fi
+}
+
 {
     echo "=== $(date '+%Y-%m-%d %H:%M:%S') apply ($REASON) ==="
     echo "config: zram=$zram_algo swap=$vm_swappiness vfs=$vm_vfs_cache_pressure pc0=$vm_page_cluster_zero thp=$thp_madvise cached=$max_cached_processes notrace=$disable_bg_tracing ramonly=$ram_only_zram"
 
     # 1. VM パラメータ
     if [ "$vm_swappiness" -gt 0 ]; then
-        sysctl -w "vm.swappiness=$vm_swappiness" 2>&1 || true
+        sysctl -w "vm.swappiness=$vm_swappiness" 2>&1 || ng "vm.swappiness=$vm_swappiness"
     fi
     if [ "$vm_vfs_cache_pressure" -gt 0 ]; then
-        sysctl -w "vm.vfs_cache_pressure=$vm_vfs_cache_pressure" 2>&1 || true
+        sysctl -w "vm.vfs_cache_pressure=$vm_vfs_cache_pressure" 2>&1 || ng "vm.vfs_cache_pressure=$vm_vfs_cache_pressure"
     fi
     if [ "$vm_page_cluster_zero" = "1" ]; then
-        sysctl -w vm.page-cluster=0 2>&1 || true
+        sysctl -w vm.page-cluster=0 2>&1 || ng "vm.page-cluster=0"
     else
-        sysctl -w vm.page-cluster=3 2>&1 || true
+        sysctl -w vm.page-cluster=3 2>&1 || ng "vm.page-cluster=3"
     fi
 
     # 2. Transparent Huge Pages (THP)
     if [ -w /sys/kernel/mm/transparent_hugepage/enabled ]; then
         if [ "$thp_madvise" = "1" ]; then
-            echo madvise > /sys/kernel/mm/transparent_hugepage/enabled 2>/dev/null || true
+            echo madvise > /sys/kernel/mm/transparent_hugepage/enabled 2>/dev/null || ng "thp: failed to set madvise"
         else
-            echo always > /sys/kernel/mm/transparent_hugepage/enabled 2>/dev/null || true
+            echo always > /sys/kernel/mm/transparent_hugepage/enabled 2>/dev/null || ng "thp: failed to set always"
         fi
         echo "thp: $(cat /sys/kernel/mm/transparent_hugepage/enabled 2>/dev/null)"
     fi
@@ -134,7 +192,7 @@ fi
         if [ "$dc_ok" = "1" ]; then
             echo "max_cached_processes: $max_cached_processes"
         else
-            echo "max_cached_processes: failed to set $max_cached_processes"
+            ng "max_cached_processes: failed to set $max_cached_processes"
         fi
     else
         device_config delete activity_manager max_cached_processes >/dev/null 2>&1 || true
@@ -168,7 +226,7 @@ fi
     elif [ ! -e /sys/block/zram0/comp_algorithm ]; then
         echo "zram0: unavailable"
     elif [ "$zram_algo" != "keep" ] && ! grep -qw "$zram_algo" /sys/block/zram0/comp_algorithm 2>/dev/null; then
-        echo "zram0: algorithm '$zram_algo' not supported by kernel"
+        ng "zram0: algorithm '$zram_algo' not supported by kernel"
     elif [ "$ram_only_zram" = "1" ]; then
         # RAM 専用 ZRAM モード:
         # backing_dev（VLU / RAM Plus NAND 退避）を再接続せず純粋な RAM ZRAM として再構築する。
@@ -204,8 +262,9 @@ fi
                     "$MKSWAP_BIN" /dev/block/zram0 >/dev/null
                     "$SWAPON_BIN" /dev/block/zram0 -p 32758 2>/dev/null || "$SWAPON_BIN" /dev/block/zram0
                     echo "zram0: ram-only active -> $(cat /sys/block/zram0/comp_algorithm 2>/dev/null) (backing=$(cat /sys/block/zram0/backing_dev 2>/dev/null), vlu=$(cat /sys/block/zram0/vlu_init 2>/dev/null || echo 0))"
+                    verify_zram "$TARGET_ALGO"
                 else
-                    echo "zram0: swapoff failed; kept existing zram0"
+                    ng "zram0: swapoff failed; kept existing zram0"
                 fi
             fi
         fi
@@ -241,12 +300,20 @@ fi
             [ -x "$SWAPON_BIN" ] || SWAPON_BIN="swapon"
             "$MKSWAP_BIN" /dev/block/zram0 >/dev/null
             "$SWAPON_BIN" /dev/block/zram0 -p 32758 2>/dev/null || "$SWAPON_BIN" /dev/block/zram0
-            echo "zram0: switched successfully -> $(cat /sys/block/zram0/comp_algorithm 2>/dev/null)"
+            echo "zram0: switched -> $(cat /sys/block/zram0/comp_algorithm 2>/dev/null)"
+            verify_zram "$zram_algo"
         else
-            echo "zram0: swapoff failed; kept existing zram0"
+            ng "zram0: swapoff failed; kept existing zram0"
         fi
     fi
 
     echo "done: MemAvailable=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)kB Slab=$(awk '/^Slab:/{print $2}' /proc/meminfo)kB"
+    if [ "$fail" -eq 0 ]; then
+        echo "result: ok"
+    else
+        echo "result: FAILED ($fail error(s))"
+    fi
 } > "$LOG_FILE" 2>&1
 chmod 0644 "$LOG_FILE" 2>/dev/null || true
+[ "$fail" -eq 0 ] || exit 1
+exit 0

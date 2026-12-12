@@ -67,6 +67,7 @@
     <string name="msg_applied">設定を反映しました</string>
     <string name="msg_applied_zram_next_boot">設定を保存しました（VLU 保護のため維持中。切り替えるには RAM 専用 ZRAM モードをオンにしてください）</string>
     <string name="msg_apply_failed">適用に失敗しました: %1$s</string>
+    <string name="msg_apply_running_background">ZRAM の再構築に時間がかかっているため、バックグラウンドで適用を続けています。完了後に更新して適用ログを確認してください</string>
     <string name="msg_dropping_slab">不要な Slab（dentry/inode）を回収中…</string>
     <string name="msg_slab_freed">Slab を %1$d MB 解放しました（現在 Slab: %2$d MB）</string>
     <string name="msg_slab_no_change">回収対象の余剰 Slab はありませんでした（現在 Slab: %1$d MB）</string>

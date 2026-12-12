@@ -312,6 +312,8 @@ class MainActivity : AppCompatActivity() {
                             else R.string.msg_applied,
                         ),
                     )
+                } else if (applyResult.timedOut) {
+                    showSnack(getString(R.string.msg_apply_running_background))
                 } else {
                     showSnack(getString(R.string.msg_apply_failed, applyResult.errorSummary()))
                 }
@@ -333,6 +335,8 @@ class MainActivity : AppCompatActivity() {
                 renderSnapshot(snapshot)
                 if (result.isSuccess) {
                     showSnack(getString(R.string.msg_applied))
+                } else if (result.timedOut) {
+                    showSnack(getString(R.string.msg_apply_running_background))
                 } else {
                     showSnack(getString(R.string.msg_apply_failed, result.errorSummary()))
                 }

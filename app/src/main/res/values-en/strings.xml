@@ -67,6 +67,7 @@
     <string name="msg_applied">Settings applied</string>
     <string name="msg_applied_zram_next_boot">Saved. Stock VLU kept active; enable RAM-Only ZRAM Mode to switch algorithms safely.</string>
     <string name="msg_apply_failed">Apply failed: %1$s</string>
+    <string name="msg_apply_running_background">ZRAM rebuild is taking a while and continues in the background. Refresh later and check the apply log.</string>
     <string name="msg_dropping_slab">Reclaiming stale slab caches…</string>
     <string name="msg_slab_freed">Reclaimed %1$d MB slab (Current Slab: %2$d MB)</string>
     <string name="msg_slab_no_change">No excess slab reclaimed (Current Slab: %1$d MB)</string>
