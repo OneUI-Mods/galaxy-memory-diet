@@ -1,5 +1,6 @@
 package net.ryuya_dev.galaxymemorydiet
 
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.os.Handler
@@ -82,12 +83,16 @@ class MainActivity : AppCompatActivity() {
     private var busy: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        DynamicColors.applyToActivityIfAvailable(this)
+        if (isMaterialYouEnabled(this)) DynamicColors.applyToActivityIfAvailable(this)
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
 
         bindViews()
+        val appearance = addMaterialYouCard(findViewById(R.id.contentContainer))
+        appearance.findViewById<MaterialButton>(R.id.openLicenses).setOnClickListener {
+            startActivity(Intent(this, LicensesActivity::class.java))
+        }
         setupEdgeToEdgeInsets()
         appVersionView.text = "v${BuildConfig.VERSION_NAME}"
         buildToggleRows()

@@ -25,8 +25,8 @@ android {
         applicationId = "net.ryuya_dev.galaxymemorydiet"
         minSdk = 37
         targetSdk = 37
-        versionCode = 105
-        versionName = "1.0.5"
+        versionCode = 106
+        versionName = "1.0.6"
     }
 
     androidResources {
