@@ -4,6 +4,33 @@ plugins {
     id("com.android.application")
 }
 
+val moduleDirectory = rootProject.layout.projectDirectory.dir("module")
+val moduleProps = Properties().apply {
+    moduleDirectory.file("module.prop").asFile.reader(Charsets.UTF_8).use { load(it) }
+}
+val bundledModuleId = requireNotNull(moduleProps.getProperty("id"))
+require(bundledModuleId.matches(Regex("[a-zA-Z][a-zA-Z0-9._-]*")))
+val bundledModuleVersion = requireNotNull(moduleProps.getProperty("version"))
+val bundledModuleVersionCode = requireNotNull(moduleProps.getProperty("versionCode")).toInt()
+val moduleAssetsDir = layout.buildDirectory.dir("generated/moduleAssets").get().asFile
+val moduleArchive = moduleAssetsDir.resolve("module/$bundledModuleId.zip")
+val moduleZipScript = rootProject.file("scripts/build-zip.py")
+val packageModuleAsset = tasks.register<Exec>("packageModuleAsset") {
+    inputs.file(moduleZipScript)
+    inputs.dir(moduleDirectory)
+    outputs.file(moduleArchive)
+    commandLine("python3", moduleZipScript, "--asset-output", moduleArchive)
+}
+
+// lint も生成した assets を直接参照するため、依存関係を明示する。
+tasks.matching {
+    (it.name.startsWith("merge") && it.name.endsWith("Assets")) ||
+        (it.name.startsWith("lint") && it.name.contains("Analyze")) ||
+        (it.name.startsWith("generate") && it.name.contains("Lint"))
+}.configureEach {
+    dependsOn(packageModuleAsset)
+}
+
 val signingPropsPath =
     System.getenv("GALAXY_MEMORY_DIET_SIGNING_PROPS")
         ?: "${System.getProperty("user.home")}/.android/keystores/galaxy-memory-diet-signing.properties"
@@ -25,9 +52,14 @@ android {
         applicationId = "net.ryuya_dev.galaxymemorydiet"
         minSdk = 37
         targetSdk = 37
-        versionCode = 106
-        versionName = "1.0.6"
+        versionCode = 107
+        versionName = "1.0.7"
+        buildConfigField("String", "BUNDLED_MODULE_ID", "\"$bundledModuleId\"")
+        buildConfigField("String", "BUNDLED_MODULE_VERSION_NAME", "\"$bundledModuleVersion\"")
+        buildConfigField("int", "BUNDLED_MODULE_VERSION_CODE", bundledModuleVersionCode.toString())
     }
+
+    sourceSets.getByName("main").assets.directories.add(moduleAssetsDir.path)
 
     androidResources {
         localeFilters += listOf("ja", "en")

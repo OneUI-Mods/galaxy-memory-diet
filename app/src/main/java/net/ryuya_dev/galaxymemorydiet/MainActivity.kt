@@ -24,6 +24,7 @@ import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textview.MaterialTextView
+import net.ryuya_dev.galaxymemorydiet.MemoryDietRepository.BundledModuleAction
 import java.util.Locale
 import java.util.concurrent.Executors
 
@@ -34,7 +35,6 @@ import java.util.concurrent.Executors
 class MainActivity : AppCompatActivity() {
 
     private val repository = MemoryDietRepository()
-    private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private lateinit var rootView: View
@@ -49,6 +49,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var statusTitle: MaterialTextView
     private lateinit var statusMessage: MaterialTextView
     private lateinit var statusProgress: LinearProgressIndicator
+    private lateinit var moduleActionButton: MaterialButton
 
     private lateinit var metricModule: MaterialTextView
     private lateinit var metricMemAvail: MaterialTextView
@@ -81,10 +82,12 @@ class MainActivity : AppCompatActivity() {
     private var lastSnapshot: MemoryDietRepository.DeviceSnapshot? = null
     private var bindingUi: Boolean = false
     private var busy: Boolean = false
+    private var autoUpdateAttempted: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         if (isMaterialYouEnabled(this)) DynamicColors.applyToActivityIfAvailable(this)
         super.onCreate(savedInstanceState)
+        autoUpdateAttempted = savedInstanceState?.getBoolean(STATE_AUTO_UPDATE_ATTEMPTED) ?: false
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
 
@@ -100,9 +103,9 @@ class MainActivity : AppCompatActivity() {
         refreshSnapshot(userTriggered = false)
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        executor.shutdownNow()
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(STATE_AUTO_UPDATE_ATTEMPTED, autoUpdateAttempted)
+        super.onSaveInstanceState(outState)
     }
 
     private fun bindViews() {
@@ -118,6 +121,7 @@ class MainActivity : AppCompatActivity() {
         statusTitle = findViewById(R.id.statusTitle)
         statusMessage = findViewById(R.id.statusMessage)
         statusProgress = findViewById(R.id.statusProgress)
+        moduleActionButton = findViewById(R.id.moduleActionButton)
 
         metricModule = findViewById(R.id.metricModule)
         metricMemAvail = findViewById(R.id.metricMemAvail)
@@ -284,12 +288,37 @@ class MainActivity : AppCompatActivity() {
             val snapshot = repository.loadSnapshot()
             mainHandler.post {
                 if (isFinishing || isDestroyed) return@post
-                lastSnapshot = snapshot
-                currentConfig = snapshot.config
-                setBusy(isBusy = false)
-                renderSnapshot(snapshot)
-                if (userTriggered && snapshot.hasRoot) {
+                val action = renderSnapshot(snapshot)
+                if (action == BundledModuleAction.UPDATE && !autoUpdateAttempted) {
+                    autoUpdateAttempted = true
+                    runInstallOrUpdateModule(isUpdate = true)
+                } else if (userTriggered && snapshot.hasRoot && snapshot.moduleInstalled && !snapshot.moduleDisabled) {
                     showSnack(getString(R.string.status_active_title))
+                }
+            }
+        }
+    }
+
+    private fun runInstallOrUpdateModule(isUpdate: Boolean) {
+        if (busy) return
+        val previous = lastSnapshot ?: return
+        val version = BuildConfig.BUNDLED_MODULE_VERSION_NAME
+        val progress = if (isUpdate) R.string.status_module_updating else R.string.status_module_installing
+        moduleActionButton.visibility = View.GONE
+        setBusy(isBusy = true, tempMsg = getString(progress, version))
+        executor.execute {
+            val result = repository.installBundledModule(applicationContext)
+            // 失敗時は再試行ボタンを維持し、成功時は更新先の状態と適用ログを読み直す。
+            val snapshot = if (result.isSuccess) repository.loadSnapshot() else previous
+            mainHandler.post {
+                if (isFinishing || isDestroyed) return@post
+                renderSnapshot(snapshot)
+                if (result.isSuccess) {
+                    val message = if (isUpdate) R.string.msg_module_updated else R.string.msg_module_installed
+                    showSnack(getString(message, version))
+                } else {
+                    val message = if (isUpdate) R.string.msg_module_update_failed else R.string.msg_module_install_failed
+                    showSnack(getString(message, result.errorSummary().substringAfterLast('\n')))
                 }
             }
         }
@@ -303,9 +332,6 @@ class MainActivity : AppCompatActivity() {
             val snapshot = repository.loadSnapshot()
             mainHandler.post {
                 if (isFinishing || isDestroyed) return@post
-                lastSnapshot = snapshot
-                currentConfig = snapshot.config
-                setBusy(isBusy = false)
                 renderSnapshot(snapshot)
                 if (applyResult.isSuccess) {
                     val vluKept =
@@ -332,9 +358,6 @@ class MainActivity : AppCompatActivity() {
             val snapshot = repository.loadSnapshot()
             mainHandler.post {
                 if (isFinishing || isDestroyed) return@post
-                lastSnapshot = snapshot
-                currentConfig = snapshot.config
-                setBusy(isBusy = false)
                 renderSnapshot(snapshot)
                 if (result.isSuccess) {
                     showSnack(getString(R.string.msg_applied))
@@ -353,9 +376,6 @@ class MainActivity : AppCompatActivity() {
             val snapshot = repository.loadSnapshot()
             mainHandler.post {
                 if (isFinishing || isDestroyed) return@post
-                lastSnapshot = snapshot
-                currentConfig = snapshot.config
-                setBusy(isBusy = false)
                 renderSnapshot(snapshot)
                 if (!dropResult.success) {
                     showSnack(getString(R.string.msg_apply_failed, dropResult.error))
@@ -378,10 +398,17 @@ class MainActivity : AppCompatActivity() {
         tempTitle?.let { statusTitle.text = it }
         tempMsg?.let { statusMessage.text = it }
         refreshButton.isEnabled = !isBusy
+        moduleActionButton.isEnabled = !isBusy
         updateControlsEnabled()
     }
 
-    private fun renderSnapshot(snapshot: MemoryDietRepository.DeviceSnapshot) {
+    private fun renderSnapshot(snapshot: MemoryDietRepository.DeviceSnapshot): BundledModuleAction {
+        lastSnapshot = snapshot
+        currentConfig = snapshot.config
+        val action = MemoryDietRepository.determineBundledModuleAction(
+            snapshot,
+            BuildConfig.BUNDLED_MODULE_VERSION_CODE,
+        )
         when {
             !snapshot.hasRoot -> {
                 applyStatusCardTone(
@@ -421,10 +448,20 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        if (action == BundledModuleAction.NONE) {
+            moduleActionButton.visibility = View.GONE
+        } else {
+            val isUpdate = action == BundledModuleAction.UPDATE
+            val label = if (isUpdate) R.string.btn_module_update else R.string.btn_module_install
+            moduleActionButton.text = getString(label, BuildConfig.BUNDLED_MODULE_VERSION_NAME)
+            moduleActionButton.setOnClickListener { runInstallOrUpdateModule(isUpdate) }
+            moduleActionButton.visibility = View.VISIBLE
+        }
         renderMetrics(snapshot)
         renderControls(snapshot)
         logText.text = snapshot.lastApplyLog.ifEmpty { getString(R.string.log_empty) }
-        updateControlsEnabled()
+        setBusy(isBusy = false)
+        return action
     }
 
     private fun renderMetrics(snapshot: MemoryDietRepository.DeviceSnapshot) {
@@ -444,7 +481,7 @@ class MainActivity : AppCompatActivity() {
                 !snapshot.moduleInstalled -> getString(R.string.value_not_installed)
                 snapshot.moduleDisabled -> getString(R.string.value_disabled)
                 else -> {
-                    val ver = snapshot.moduleVersion.ifEmpty { "v${BuildConfig.VERSION_NAME}" }
+                    val ver = snapshot.moduleVersion.ifEmpty { unknown }
                     "$ver · ${getString(R.string.value_active_suffix)}"
                 }
             }
@@ -588,6 +625,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val STATE_AUTO_UPDATE_ATTEMPTED = "autoUpdateAttempted"
+
+        // 画面再生成時も導入処理を中断せず、新しい画面の状態取得をその後に行う。
+        private val executor = Executors.newSingleThreadExecutor()
+
         private fun swappinessToChipId(value: Int): Int =
             when (value) {
                 40 -> R.id.chipSwap40

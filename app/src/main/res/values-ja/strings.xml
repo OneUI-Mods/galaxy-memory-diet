@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="btn_module_install">内蔵モジュールを導入（%1$s）</string>
+    <string name="btn_module_update">モジュールを更新（%1$s）</string>
+    <string name="status_module_installing">モジュール %1$s を導入中…</string>
+    <string name="status_module_updating">モジュールを %1$s に更新中…</string>
+    <string name="msg_module_installed">モジュール %1$s を導入しました</string>
+    <string name="msg_module_updated">モジュールを %1$s に更新しました</string>
+    <string name="msg_module_install_failed">モジュールの導入に失敗しました（%1$s）</string>
+    <string name="msg_module_update_failed">モジュールの更新に失敗しました（%1$s）</string>
+</resources>

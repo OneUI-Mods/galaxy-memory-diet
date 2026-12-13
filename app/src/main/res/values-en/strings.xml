@@ -10,13 +10,22 @@
     <string name="status_loading_title">Loading…</string>
     <string name="status_loading_msg">Reading module and kernel memory state via root</string>
     <string name="status_no_root_title">Root Required</string>
-    <string name="status_no_root_msg">Grant superuser access to this app in KernelSU Manager.</string>
+    <string name="status_no_root_msg">Grant this app root access in KernelSU, APatch, or Magisk.</string>
     <string name="status_no_module_title">Module Not Installed</string>
-    <string name="status_no_module_msg">Flash the galaxy-memory-diet ZIP in KernelSU Manager and reboot.</string>
+    <string name="status_no_module_msg">Install the bundled module to apply your settings immediately.</string>
     <string name="status_disabled_title">Module Disabled</string>
-    <string name="status_disabled_msg">Enable Galaxy Memory Diet in KernelSU Manager.</string>
+    <string name="status_disabled_msg">Enable Galaxy Memory Diet in your root manager.</string>
     <string name="status_active_title">Optimization Active</string>
     <string name="status_active_msg">Applied automatically at boot; changes take effect immediately.</string>
+
+    <string name="btn_module_install">Install bundled module (%1$s)</string>
+    <string name="btn_module_update">Update module (%1$s)</string>
+    <string name="status_module_installing">Installing module %1$s…</string>
+    <string name="status_module_updating">Updating module to %1$s…</string>
+    <string name="msg_module_installed">Installed module %1$s</string>
+    <string name="msg_module_updated">Updated module to %1$s</string>
+    <string name="msg_module_install_failed">Module installation failed (%1$s)</string>
+    <string name="msg_module_update_failed">Module update failed (%1$s)</string>
 
     <string name="label_module">Module</string>
     <string name="label_mem_avail">Available RAM (MemAvailable)</string>

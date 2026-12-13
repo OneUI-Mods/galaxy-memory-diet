@@ -4,6 +4,12 @@
 
 A KernelSU module and Kotlin Material 3 manager app for Samsung Galaxy (KernelSU) that **balances RAM usage and swap responsiveness without disabling features**.
 
+## Installation and updates
+
+Install the APK, grant root access, then tap **Install bundled module** on the status card. The app detects the KernelSU, APatch, or Magisk installer and applies your settings immediately after installation.
+
+At launch, the app automatically updates an enabled module if it is older than the bundled version. If the update fails, tap **Update module** to retry. You normally won’t need to reboot or flash a separate ZIP.
+
 ## Features
 
 - **ZRAM compression algorithm switching & Samsung VLU protection** (default: `lz4`)
@@ -35,6 +41,8 @@ A KernelSU module and Kotlin Material 3 manager app for Samsung Galaxy (KernelSU
 - `scripts/build-zip.py`: Packages the KernelSU ZIP, signed release APK, and `SHA256SUMS.txt` into `dist/`
 
 ## Build
+
+Make sure `python3` is on your PATH. The APK build uses it to generate the bundled ZIP.
 
 ```bash
 ./gradlew testDebugUnitTest lintDebug assembleRelease --no-daemon

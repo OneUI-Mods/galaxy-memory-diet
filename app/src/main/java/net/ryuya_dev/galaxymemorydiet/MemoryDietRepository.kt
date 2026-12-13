@@ -1,9 +1,15 @@
 package net.ryuya_dev.galaxymemorydiet
 
+import android.content.Context
+import java.io.File
+import java.io.IOException
+
 /**
- * KernelSU モジュールと端末メモリ状態の読み書きを担うリポジトリ。
+ * KernelSU / Magisk モジュールと端末メモリ状態の読み書きを担うリポジトリ。
  */
 class MemoryDietRepository {
+
+    enum class BundledModuleAction { NONE, INSTALL, UPDATE }
 
     /**
      * 端末のメモリ・モジュール状態のスナップショット。
@@ -35,6 +41,7 @@ class MemoryDietRepository {
         val liveAtraceFlags: String,
         val config: MemoryDietConfig,
         val lastApplyLog: String,
+        val moduleVersionCode: Int = 0,
     ) {
         /** ZRAM 圧縮倍率（orig / compr）を返す。計測不能時は 0.0。 */
         fun zramRatio(): Double =
@@ -98,18 +105,12 @@ class MemoryDietRepository {
 
         val script =
             """
-            MOD='$MOD_DIR'
-            UPD='$MOD_UPDATE_DIR'
-            ACTIVE_DIR=''
-            PENDING=0
-            if [ -d "${'$'}MOD" ]; then ACTIVE_DIR="${'$'}MOD"
-            elif [ -d "${'$'}UPD" ]; then ACTIVE_DIR="${'$'}UPD"; PENDING=1; fi
+            $SELECT_MODULE_DIR
             if [ -n "${'$'}ACTIVE_DIR" ]; then echo 'MOD_INSTALLED=1'; else echo 'MOD_INSTALLED=0'; fi
             echo "MOD_PENDING=${'$'}PENDING"
-            if [ -n "${'$'}ACTIVE_DIR" ] && [ -f "${'$'}ACTIVE_DIR/disable" ]; then echo 'MOD_DISABLED=1'; else echo 'MOD_DISABLED=0'; fi
+            if [ -f '$MOD_DIR/disable' ] || [ -f '$MOD_UPDATE_DIR/disable' ]; then echo 'MOD_DISABLED=1'; else echo 'MOD_DISABLED=0'; fi
             if [ -n "${'$'}ACTIVE_DIR" ] && [ -f "${'$'}ACTIVE_DIR/module.prop" ]; then
-              VER=${'$'}(awk -F= '/^version=/{print ${'$'}2; exit}' "${'$'}ACTIVE_DIR/module.prop" 2>/dev/null)
-              echo "MOD_VERSION=${'$'}VER"
+              awk -F= '/^version=/{print "MOD_VERSION=" ${'$'}2} /^versionCode=/{print "MOD_VERSION_CODE=" ${'$'}2}' "${'$'}ACTIVE_DIR/module.prop" 2>/dev/null
             fi
             awk '/^(MemTotal|MemAvailable|Slab|SReclaimable|PageTables|AnonHugePages):/{gsub(":","",${'$'}1); print "MEM_" ${'$'}1 "=" ${'$'}2}' /proc/meminfo 2>/dev/null
             if [ -r /sys/block/zram0/comp_algorithm ]; then echo "ZRAM_COMP=${'$'}(cat /sys/block/zram0/comp_algorithm 2>/dev/null)"; fi
@@ -138,6 +139,29 @@ class MemoryDietRepository {
             return DeviceSnapshot.noRoot()
         }
         return parseSnapshotOutput(result.stdout)
+    }
+
+    /** 内蔵 ZIP を導入し、再起動を待たずに新しいスクリプトで設定を適用する。 */
+    fun installBundledModule(context: Context): RootShell.Result {
+        val installDir = File(context.cacheDir, "module-install")
+        val archive = File(installDir, "${BuildConfig.BUNDLED_MODULE_ID}.zip")
+        return try {
+            installDir.mkdirs()
+            context.assets.open("module/${archive.name}").use { input ->
+                archive.outputStream().use { output -> input.copyTo(output) }
+            }
+            val result = RootShell.run(installScript(archive), 60_000L)
+            if (result.timedOut) {
+                // su の強制終了で終了時のトラップが実行されなかった場合にも削除する。
+                RootShell.run("rm -f '$INSTALL_ZIP'", 5_000L)
+            }
+            result
+        } catch (e: IOException) {
+            RootShell.Result(-1, "", e.message ?: e.toString(), timedOut = false)
+        } finally {
+            archive.delete()
+            installDir.delete()
+        }
     }
 
     /**
@@ -183,8 +207,9 @@ class MemoryDietRepository {
     }
 
     companion object {
-        const val MOD_DIR = "/data/adb/modules/galaxy_memory_diet"
-        const val MOD_UPDATE_DIR = "/data/adb/modules_update/galaxy_memory_diet"
+        const val MOD_DIR = "/data/adb/modules/${BuildConfig.BUNDLED_MODULE_ID}"
+        const val MOD_UPDATE_DIR = "/data/adb/modules_update/${BuildConfig.BUNDLED_MODULE_ID}"
+        private const val INSTALL_ZIP = "/data/local/tmp/gmd_module_install.zip"
         const val CONF_DIR = "/data/adb/galaxy_memory_diet"
         const val CONF_FILE = "$CONF_DIR/config.conf"
 
@@ -195,16 +220,73 @@ class MemoryDietRepository {
         private const val MARKER_BEGIN_LOG = "===BEGIN_LOG==="
         private const val MARKER_END_LOG = "===END_LOG==="
 
-        private fun resolveApplyInvocation(safeReason: String): String =
+        /** 無効化中のモジュールと内蔵版より新しいモジュールは変更しない。 */
+        fun determineBundledModuleAction(
+            snapshot: DeviceSnapshot,
+            bundledVersionCode: Int,
+        ): BundledModuleAction =
+            when {
+                !snapshot.hasRoot -> BundledModuleAction.NONE
+                !snapshot.moduleInstalled -> BundledModuleAction.INSTALL
+                !snapshot.moduleDisabled && snapshot.moduleVersionCode < bundledVersionCode ->
+                    BundledModuleAction.UPDATE
+                else -> BundledModuleAction.NONE
+            }
+
+        // 再起動前は旧版も残るため、状態取得とすべての適用処理で更新先を優先する。
+        private val SELECT_MODULE_DIR =
             """
-            if [ -f '$MOD_DIR/apply.sh' ]; then
-              sh '$MOD_DIR/apply.sh' '$safeReason'
-            elif [ -f '$MOD_UPDATE_DIR/apply.sh' ]; then
-              sh '$MOD_UPDATE_DIR/apply.sh' '$safeReason'
-            else
+            ACTIVE_DIR=''
+            PENDING=0
+            if [ -d '$MOD_UPDATE_DIR' ]; then
+              ACTIVE_DIR='$MOD_UPDATE_DIR'
+              PENDING=1
+            elif [ -d '$MOD_DIR' ]; then
+              ACTIVE_DIR='$MOD_DIR'
+            fi
+            """.trimIndent()
+
+        private fun resolveApplyInvocation(safeReason: String): String =
+            $$"""
+            $$SELECT_MODULE_DIR
+            if [ -z "$ACTIVE_DIR" ] || [ ! -f "$ACTIVE_DIR/apply.sh" ]; then
               echo 'apply.sh not found' >&2
               exit 127
             fi
+            sh "$ACTIVE_DIR/apply.sh" '$$safeReason'
+            """.trimIndent()
+
+        private fun installScript(archive: File): String =
+            $$"""
+            set -e
+            ZIP='$$INSTALL_ZIP'
+            trap 'rm -f "$ZIP"' EXIT
+            trap 'exit 1' HUP INT TERM
+            rm -f "$ZIP"
+            (umask 077; set -C; cat '$${archive.absolutePath}' > "$ZIP")
+            chmod 0600 "$ZIP"
+            if [ -x /data/adb/ksud ]; then
+              /data/adb/ksud module install "$ZIP"
+            elif [ -x /data/adb/ksu/bin/ksud ]; then
+              /data/adb/ksu/bin/ksud module install "$ZIP"
+            elif [ -x /data/adb/apd ]; then
+              /data/adb/apd module install "$ZIP"
+            elif [ -x /data/adb/ap/bin/apd ]; then
+              /data/adb/ap/bin/apd module install "$ZIP"
+            elif command -v magisk >/dev/null 2>&1; then
+              magisk --install-module "$ZIP"
+            elif [ -x /data/adb/magisk/magisk ]; then
+              /data/adb/magisk/magisk --install-module "$ZIP"
+            else
+              echo 'KernelSU / APatch / Magisk installer not found' >&2
+              exit 127
+            fi
+            $$SELECT_MODULE_DIR
+            if [ -z "$ACTIVE_DIR" ] || ! grep -qx 'versionCode=$${BuildConfig.BUNDLED_MODULE_VERSION_CODE}' "$ACTIVE_DIR/module.prop"; then
+              echo 'Installed module version mismatch' >&2
+              exit 1
+            fi
+            sh "$ACTIVE_DIR/apply.sh" "app-module-update"
             """.trimIndent()
 
         private fun sanitizeReason(reason: String?): String =
@@ -218,7 +300,7 @@ class MemoryDietRepository {
             val confBuilder = StringBuilder()
             val logBuilder = StringBuilder()
 
-            var mode = 0 // 0: kv, 1: conf, 2: log
+            var mode = 0 // 0: 状態、1: 設定、2: ログ
             for (line in (rawOutput ?: "").lineSequence()) {
                 when (line) {
                     MARKER_BEGIN_CONF -> mode = 1
@@ -250,6 +332,7 @@ class MemoryDietRepository {
                 moduleDisabled = kv["MOD_DISABLED"] == "1",
                 pendingReboot = kv["MOD_PENDING"] == "1",
                 moduleVersion = kv["MOD_VERSION"].orEmpty(),
+                moduleVersionCode = kv["MOD_VERSION_CODE"]?.toIntOrNull() ?: 0,
                 memTotalKb = kv["MEM_MemTotal"]?.toLongOrNull() ?: 0L,
                 memAvailableKb = kv["MEM_MemAvailable"]?.toLongOrNull() ?: 0L,
                 slabKb = kv["MEM_Slab"]?.toLongOrNull() ?: 0L,

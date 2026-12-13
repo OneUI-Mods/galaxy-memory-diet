@@ -4,6 +4,12 @@
 
 Samsung Galaxy（KernelSU 環境）向けに、**機能削減なしで RAM 使用量とスワップ応答速度を両立**する KernelSU モジュール＋Material 3 管理アプリです。
 
+## 導入と更新
+
+APK をインストールして Root 権限を許可し、ステータスカードの「内蔵モジュールを導入」をタップします。アプリが KernelSU、APatch、Magisk のインストーラを検出し、導入後すぐに設定を適用します。
+
+アプリ起動時に、有効なモジュールが内蔵版より古ければ自動更新します。失敗した場合は「モジュールを更新」で再試行できます。通常は再起動も ZIP の手動導入も不要です。
+
 ## 主な機能
 
 - **ZRAM 圧縮アルゴリズム切替 & Samsung VLU 安全保護**（既定: `lz4`）
@@ -35,6 +41,8 @@ Samsung Galaxy（KernelSU 環境）向けに、**機能削減なしで RAM 使�
 - `scripts/build-zip.py`: KernelSU 用 ZIP・署名済み release APK・`SHA256SUMS.txt` を `dist/` へ生成
 
 ## ビルド
+
+APK のビルド時にも内蔵 ZIP を生成するため、`python3` を PATH に追加してください。
 
 ```bash
 ./gradlew testDebugUnitTest lintDebug assembleRelease --no-daemon

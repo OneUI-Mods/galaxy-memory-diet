@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="ja">
     <string name="app_name">Galaxy Memory Diet</string>
     <string name="brand">KernelSU Memory Tuner</string>
     <string name="headline">メモリ軽量化・ZRAM 管理</string>
@@ -10,13 +10,22 @@
     <string name="status_loading_title">読み込み中…</string>
     <string name="status_loading_msg">Root 経由でモジュールとメモリ状態を取得しています</string>
     <string name="status_no_root_title">Root 権限が必要です</string>
-    <string name="status_no_root_msg">KernelSU マネージャーでこのアプリにスーパーユーザー権限を許可してください。</string>
+    <string name="status_no_root_msg">KernelSU、APatch、Magisk の管理アプリでこのアプリに Root 権限を許可してください。</string>
     <string name="status_no_module_title">モジュール未導入</string>
-    <string name="status_no_module_msg">KernelSU マネージャーから galaxy-memory-diet ZIP を導入して再起動してください。</string>
+    <string name="status_no_module_msg">内蔵モジュールを導入すると、すぐに設定が反映されます。</string>
     <string name="status_disabled_title">モジュール無効中</string>
-    <string name="status_disabled_msg">KernelSU マネージャーで Galaxy Memory Diet を有効にしてください。</string>
+    <string name="status_disabled_msg">Root 管理アプリで Galaxy Memory Diet を有効にしてください。</string>
     <string name="status_active_title">最適化アクティブ</string>
     <string name="status_active_msg">起動時に自動適用され、変更は即時反映されます。</string>
+
+    <string name="btn_module_install">内蔵モジュールを導入（%1$s）</string>
+    <string name="btn_module_update">モジュールを更新（%1$s）</string>
+    <string name="status_module_installing">モジュール %1$s を導入中…</string>
+    <string name="status_module_updating">モジュールを %1$s に更新中…</string>
+    <string name="msg_module_installed">モジュール %1$s を導入しました</string>
+    <string name="msg_module_updated">モジュールを %1$s に更新しました</string>
+    <string name="msg_module_install_failed">モジュールの導入に失敗しました（%1$s）</string>
+    <string name="msg_module_update_failed">モジュールの更新に失敗しました（%1$s）</string>
 
     <string name="label_module">モジュール</string>
     <string name="label_mem_avail">利用可能メモリ (MemAvailable)</string>
