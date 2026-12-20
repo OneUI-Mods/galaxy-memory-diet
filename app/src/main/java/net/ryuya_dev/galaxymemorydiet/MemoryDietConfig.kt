@@ -68,7 +68,7 @@ data class MemoryDietConfig(
         const val DEFAULT_VFS_CACHE_PRESSURE = 150
         const val DEFAULT_PAGE_CLUSTER_ZERO = true
         const val DEFAULT_THP_MADVISE = true
-        const val DEFAULT_MAX_CACHED_PROCESSES = 48
+        const val DEFAULT_MAX_CACHED_PROCESSES = 0
         const val DEFAULT_DISABLE_BG_TRACING = true
         const val DEFAULT_RAM_ONLY_ZRAM = false
 

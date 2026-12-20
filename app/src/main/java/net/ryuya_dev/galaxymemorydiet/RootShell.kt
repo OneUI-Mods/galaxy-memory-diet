@@ -41,14 +41,6 @@ object RootShell {
     }
 
     /**
-     * Root 権限が付与されているかを確認する。
-     */
-    fun hasRoot(): Boolean {
-        val result = run("id -u", 5_000L)
-        return result.isSuccess && result.stdout.trim() == "0"
-    }
-
-    /**
      * 指定タイムアウトで su コマンドを実行する。
      * 標準出力と標準エラーは別スレッドで読み切り、バッファ詰まりによるデッドロックを防ぐ。
      */

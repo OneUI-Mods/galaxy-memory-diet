@@ -42,6 +42,7 @@ class MemoryDietRepository {
         val config: MemoryDietConfig,
         val lastApplyLog: String,
         val moduleVersionCode: Int = 0,
+        val liveMaxEmpty: String = "",
     ) {
         /** ZRAM 圧縮倍率（orig / compr）を返す。計測不能時は 0.0。 */
         fun zramRatio(): Double =
@@ -99,12 +100,9 @@ class MemoryDietRepository {
      * 1 回の Root シェル呼び出しでモジュール状態とライブメモリ指標をまとめて取得する。
      */
     fun loadSnapshot(): DeviceSnapshot {
-        if (!RootShell.hasRoot()) {
-            return DeviceSnapshot.noRoot()
-        }
-
         val script =
             """
+            [ "${'$'}(id -u)" = "0" ] || exit 1
             $SELECT_MODULE_DIR
             if [ -n "${'$'}ACTIVE_DIR" ]; then echo 'MOD_INSTALLED=1'; else echo 'MOD_INSTALLED=0'; fi
             echo "MOD_PENDING=${'$'}PENDING"
@@ -120,9 +118,15 @@ class MemoryDietRepository {
             echo "VM_VFS=${'$'}(sysctl -n vm.vfs_cache_pressure 2>/dev/null)"
             echo "VM_PAGE_CLUSTER=${'$'}(sysctl -n vm.page-cluster 2>/dev/null)"
             if [ -r /sys/kernel/mm/transparent_hugepage/enabled ]; then echo "THP_RAW=${'$'}(cat /sys/kernel/mm/transparent_hugepage/enabled 2>/dev/null)"; fi
-            CACHED_CUR=${'$'}(dumpsys activity settings 2>/dev/null | awk -F= '/CUR_MAX_CACHED_PROCESSES=/{print ${'$'}2; exit}')
-            if [ -z "${'$'}CACHED_CUR" ]; then CACHED_CUR=${'$'}(device_config get activity_manager max_cached_processes 2>/dev/null); fi
-            echo "MAX_CACHED=${'$'}CACHED_CUR"
+            if ! dumpsys activity settings 2>/dev/null | awk -F '[[:space:]]*=[[:space:]]*' '
+              NF == 2 && $2 ~ /^-?[0-9]+[[:space:]]*$/ {
+                if ($1 ~ /^[[:space:]]*CUR_MAX_CACHED_PROCESSES$/) { print "MAX_CACHED=" ($2 + 0); found = 1 }
+                if ($1 ~ /^[[:space:]]*CUR_MAX_EMPTY_PROCESSES$/) print "MAX_EMPTY=" ($2 + 0)
+              }
+              END { exit !found }
+            '; then
+              echo "MAX_CACHED=${'$'}(device_config get activity_manager max_cached_processes 2>/dev/null)"
+            fi
             echo "TRACED_SVC=${'$'}(getprop init.svc.traced 2>/dev/null)"
             echo "ATRACE_FLAGS=${'$'}(getprop debug.atrace.tags.enableflags 2>/dev/null)"
             echo '$MARKER_BEGIN_CONF'
@@ -350,6 +354,7 @@ class MemoryDietRepository {
                 livePageCluster = kv["VM_PAGE_CLUSTER"]?.toIntOrNull() ?: -1,
                 liveThpMode = activeThp,
                 liveMaxCached = kv["MAX_CACHED"].orEmpty(),
+                liveMaxEmpty = kv["MAX_EMPTY"].orEmpty(),
                 liveTracedState = kv["TRACED_SVC"].orEmpty(),
                 liveAtraceFlags = kv["ATRACE_FLAGS"].orEmpty(),
                 config = MemoryDietConfig.parse(confBuilder.toString()),

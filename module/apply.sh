@@ -13,7 +13,7 @@ vm_swappiness="60"
 vm_vfs_cache_pressure="150"
 vm_page_cluster_zero="1"
 thp_madvise="1"
-max_cached_processes="48"
+max_cached_processes="0"
 disable_bg_tracing="1"
 ram_only_zram="0"
 
@@ -92,6 +92,57 @@ if [ -f "$CONF_FILE" ]; then
     done < "$CONF_FILE"
 fi
 
+# 起動直後の Binder 準備待ち。標準への復帰と安全ガードでも同じ回数だけ再試行する。
+set_cached_limit() {
+    for dc_try in 1 2 3 4 5; do
+        [ "$dc_try" -eq 1 ] || sleep 2
+        if [ "$1" -gt 0 ]; then
+            device_config put activity_manager max_cached_processes "$1" >/dev/null 2>&1 && return 0
+        elif device_config delete activity_manager max_cached_processes >/dev/null 2>&1; then
+            return 0
+        elif dc_value=$(device_config get activity_manager max_cached_processes 2>/dev/null) &&
+            [ "$dc_value" = "null" ]; then
+            # 未設定のキーを削除すると失敗扱いになる端末にも対応する。
+            return 0
+        fi
+    done
+    return 1
+}
+
+apply_cached_limit() {
+    if ! set_cached_limit "$max_cached_processes"; then
+        echo "max_cached_processes: failed to apply (requested=$max_cached_processes)"
+        return 1
+    fi
+
+    # 同じ時点の上限を取得し、取得不能と実測値 0 を区別する。
+    limits=$(dumpsys activity settings 2>/dev/null | awk -F '[[:space:]]*=[[:space:]]*' '
+        NF == 2 && $2 ~ /^-?[0-9]+[[:space:]]*$/ {
+            if ($1 ~ /^[[:space:]]*CUR_MAX_CACHED_PROCESSES$/) cached = $2 + 0
+            if ($1 ~ /^[[:space:]]*CUR_MAX_EMPTY_PROCESSES$/) empty = $2 + 0
+        }
+        END { print cached ":" empty }
+    ')
+    cur=${limits%:*}
+    empty=${limits#*:}
+    if [ "$max_cached_processes" -eq 0 ]; then
+        applied=stock
+    elif [ -n "$empty" ] && [ "$empty" -lt 8 ]; then
+        # One UI 9 の初期 DHA で空プロセスの終了と再起動が繰り返されるのを防ぐ。
+        cause="requested=$max_cached_processes caused CUR_MAX_EMPTY_PROCESSES=$empty < 8"
+        if set_cached_limit 0; then
+            echo "max_cached_processes: auto-reverted to stock ($cause)"
+        else
+            echo "max_cached_processes: failed to revert to stock ($cause)"
+            return 1
+        fi
+        return 0
+    else
+        applied=$max_cached_processes
+    fi
+    echo "max_cached_processes: $applied (cur=${cur:-?} empty=${empty:-?})"
+}
+
 {
     echo "=== $(date '+%Y-%m-%d %H:%M:%S') apply ($REASON) ==="
     echo "config: zram=$zram_algo swap=$vm_swappiness vfs=$vm_vfs_cache_pressure pc0=$vm_page_cluster_zero thp=$thp_madvise cached=$max_cached_processes notrace=$disable_bg_tracing ramonly=$ram_only_zram"
@@ -119,27 +170,9 @@ fi
         echo "thp: $(cat /sys/kernel/mm/transparent_hugepage/enabled 2>/dev/null)"
     fi
 
-    # 3. キャッシュ済み背景プロセス上限（起動直後の Binder 準備待ちリトライ付き）
-    if [ "$max_cached_processes" -gt 0 ]; then
-        dc_ok=0
-        dc_try=0
-        while [ "$dc_try" -lt 5 ]; do
-            if device_config put activity_manager max_cached_processes "$max_cached_processes" >/dev/null 2>&1; then
-                dc_ok=1
-                break
-            fi
-            dc_try=$((dc_try + 1))
-            sleep 2
-        done
-        if [ "$dc_ok" = "1" ]; then
-            echo "max_cached_processes: $max_cached_processes"
-        else
-            echo "max_cached_processes: failed to set $max_cached_processes"
-        fi
-    else
-        device_config delete activity_manager max_cached_processes >/dev/null 2>&1 || true
-        echo "max_cached_processes: stock (deleted override)"
-    fi
+    # 3. キャッシュ済み背景プロセス上限
+    cached_status=0
+    apply_cached_limit || cached_status=$?
 
     # 4. 常時 Perfetto / atrace の制御
     if [ "$disable_bg_tracing" = "1" ]; then
@@ -250,3 +283,4 @@ fi
     echo "done: MemAvailable=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)kB Slab=$(awk '/^Slab:/{print $2}' /proc/meminfo)kB"
 } > "$LOG_FILE" 2>&1
 chmod 0644 "$LOG_FILE" 2>/dev/null || true
+exit "$cached_status"

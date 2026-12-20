@@ -18,7 +18,7 @@ class MemoryDietConfigTest {
         assertEquals(150, cfg.vmVfsCachePressure)
         assertTrue(cfg.vmPageClusterZero)
         assertTrue(cfg.thpMadvise)
-        assertEquals(48, cfg.maxCachedProcesses)
+        assertEquals(0, cfg.maxCachedProcesses)
         assertTrue(cfg.disableBgTracing)
         assertFalse(cfg.ramOnlyZram)
     }
@@ -27,8 +27,8 @@ class MemoryDietConfigTest {
     fun parse_validConfigWithCommentsAndWhitespace() {
         val raw =
             """
-            # comment line
-              zram_algo = zstd # high ratio
+            # コメント行
+              zram_algo = zstd # 高圧縮
             vm_swappiness=80
             vm_vfs_cache_pressure = 180
             vm_page_cluster_zero=0
@@ -63,6 +63,25 @@ class MemoryDietConfigTest {
             """.trimIndent()
 
         assertEquals(MemoryDietConfig.defaults(), MemoryDietConfig.parse(raw))
+    }
+
+    @Test
+    fun cachedProcessLimits_roundTripIncludingLegacyAndBoundaryValues() {
+        for (limit in listOf(0, 1, 32, 48, 64, 96, 128, 256, 1026)) {
+            val config = MemoryDietConfig.parse(" max_cached_processes = $limit # 手動設定")
+            assertEquals(limit, config.maxCachedProcesses)
+            val serialized = config.serialize()
+            assertTrue("max_cached_processes=$limit" in serialized.lines())
+            assertEquals(config, MemoryDietConfig.parse(serialized))
+        }
+    }
+
+    @Test
+    fun invalidCachedProcessLimits_fallBackToStock() {
+        for (limit in listOf(-1, 1027)) {
+            assertEquals(0, MemoryDietConfig.parse("max_cached_processes=$limit").maxCachedProcesses)
+            assertEquals(0, MemoryDietConfig(maxCachedProcesses = limit).normalized().maxCachedProcesses)
+        }
     }
 
     @Test

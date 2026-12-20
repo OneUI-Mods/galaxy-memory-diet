@@ -33,6 +33,8 @@
     <string name="label_slab">Slab / PageTables / THP</string>
     <string name="label_vm">VM（swappiness / vfs / page-cluster）</string>
     <string name="label_cached_trace">キャッシュ上限 / 常時 Perfetto</string>
+    <string name="cached_empty_trace">%1$s (empty %2$s) / %3$s</string>
+    <string name="cached_trace">%1$s / %2$s</string>
     <string name="value_unknown">—</string>
     <string name="value_not_installed">未導入</string>
     <string name="value_disabled">無効</string>
@@ -48,11 +50,15 @@
     <string name="zram_keep">変更しない</string>
 
     <string name="section_vm_title">VM・キャッシュプロセス調整</string>
-    <string name="section_vm_desc">ZRAM への退避バランス、F2FS Slab 回収、背景キャッシュプロセス上限を調整します。</string>
+    <string name="section_vm_desc">ZRAM への退避と F2FS Slab の回収を調整します。キャッシュ上限は標準で One UI が自動調整します。手動設定後に空プロセスの上限が 8 未満になると、標準に戻します。</string>
     <string name="label_swappiness">vm.swappiness（推奨: 60）</string>
     <string name="label_vfs_pressure">vm.vfs_cache_pressure（推奨: 150）</string>
-    <string name="label_max_cached">キャッシュプロセス上限 max_cached_processes（推奨: 48）</string>
-    <string name="cached_stock">標準に戻す</string>
+    <string name="label_max_cached">キャッシュプロセス上限（自動調整を推奨）</string>
+    <string name="cached_stock">標準（推奨）</string>
+    <string name="cached_limit_64" translatable="false">64</string>
+    <string name="cached_limit_96" translatable="false">96</string>
+    <string name="cached_limit_128" translatable="false">128</string>
+    <string name="cached_limit_256" translatable="false">256</string>
 
     <string name="section_toggles_title">個別最適化トグル</string>
     <string name="section_toggles_desc">すべて機能削減なしで動作する安全項目です。切り替えると即時反映・再起動後も維持されます。</string>
@@ -74,6 +80,7 @@
 
     <string name="msg_applying">設定を適用中…</string>
     <string name="msg_applied">設定を反映しました</string>
+    <string name="msg_cached_reverted">空プロセスの上限が 8 未満のため、キャッシュ上限を標準に戻しました</string>
     <string name="msg_applied_zram_next_boot">設定を保存しました（VLU 保護のため維持中。切り替えるには RAM 専用 ZRAM モードをオンにしてください）</string>
     <string name="msg_apply_failed">適用に失敗しました: %1$s</string>
     <string name="msg_dropping_slab">不要な Slab（dentry/inode）を回収中…</string>

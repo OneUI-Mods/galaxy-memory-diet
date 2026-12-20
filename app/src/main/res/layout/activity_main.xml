@@ -278,12 +278,11 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
-                            android:orientation="horizontal">
+                            android:orientation="vertical">
                             <com.google.android.material.textview.MaterialTextView
                                 style="@style/Widget.MemoryDiet.InfoLabel"
-                                android:layout_width="0dp"
+                                android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_weight="1"
                                 android:text="@string/label_cached_trace" />
                             <com.google.android.material.textview.MaterialTextView
                                 android:id="@+id/metricCachedTrace"
@@ -505,39 +504,39 @@
                         app:singleSelection="true">
 
                         <com.google.android.material.chip.Chip
-                            android:id="@+id/chipCached32"
+                            android:id="@+id/chipCachedStock"
                             style="@style/Widget.Material3.Chip.Filter"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="32" />
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/chipCached48"
-                            style="@style/Widget.Material3.Chip.Filter"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="48" />
+                            android:text="@string/cached_stock" />
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chipCached64"
                             style="@style/Widget.Material3.Chip.Filter"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="64" />
+                            android:text="@string/cached_limit_64" />
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chipCached96"
                             style="@style/Widget.Material3.Chip.Filter"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="96" />
+                            android:text="@string/cached_limit_96" />
 
                         <com.google.android.material.chip.Chip
-                            android:id="@+id/chipCachedStock"
+                            android:id="@+id/chipCached128"
                             style="@style/Widget.Material3.Chip.Filter"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="@string/cached_stock" />
+                            android:text="@string/cached_limit_128" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipCached256"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/cached_limit_256" />
                     </com.google.android.material.chip.ChipGroup>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>

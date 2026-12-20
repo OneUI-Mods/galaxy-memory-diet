@@ -334,15 +334,7 @@ class MainActivity : AppCompatActivity() {
                 if (isFinishing || isDestroyed) return@post
                 renderSnapshot(snapshot)
                 if (applyResult.isSuccess) {
-                    val vluKept =
-                        reason == "zram-change" &&
-                            snapshot.lastApplyLog.contains("enable ram_only_zram")
-                    showSnack(
-                        getString(
-                            if (vluKept) R.string.msg_applied_zram_next_boot
-                            else R.string.msg_applied,
-                        ),
-                    )
+                    showApplyResult(snapshot.lastApplyLog, reason == "zram-change")
                 } else {
                     showSnack(getString(R.string.msg_apply_failed, applyResult.errorSummary()))
                 }
@@ -360,12 +352,21 @@ class MainActivity : AppCompatActivity() {
                 if (isFinishing || isDestroyed) return@post
                 renderSnapshot(snapshot)
                 if (result.isSuccess) {
-                    showSnack(getString(R.string.msg_applied))
+                    showApplyResult(snapshot.lastApplyLog)
                 } else {
                     showSnack(getString(R.string.msg_apply_failed, result.errorSummary()))
                 }
             }
         }
+    }
+
+    private fun showApplyResult(log: String, zramChanged: Boolean = false) {
+        val message = when {
+            zramChanged && log.contains("enable ram_only_zram") -> R.string.msg_applied_zram_next_boot
+            log.contains("max_cached_processes: auto-reverted to stock") -> R.string.msg_cached_reverted
+            else -> R.string.msg_applied
+        }
+        showSnack(getString(message))
     }
 
     private fun runDropSlab() {
@@ -531,9 +532,15 @@ class MainActivity : AppCompatActivity() {
             }
 
         val cachedText = snapshot.liveMaxCached.ifEmpty { unknown }
+        val emptyText = snapshot.liveMaxEmpty
         val traceRunning = snapshot.liveTracedState.equals("running", ignoreCase = true)
         val traceText = getString(if (traceRunning) R.string.trace_running else R.string.trace_stopped)
-        metricCachedTrace.text = "$cachedText / $traceText"
+        metricCachedTrace.text =
+            if (emptyText.isNotEmpty()) {
+                getString(R.string.cached_empty_trace, cachedText, emptyText, traceText)
+            } else {
+                getString(R.string.cached_trace, cachedText, traceText)
+            }
     }
 
     private fun renderControls(snapshot: MemoryDietRepository.DeviceSnapshot) {
@@ -668,21 +675,21 @@ class MainActivity : AppCompatActivity() {
 
         private fun maxCachedToChipId(value: Int): Int =
             when (value) {
-                32 -> R.id.chipCached32
-                48 -> R.id.chipCached48
+                0 -> R.id.chipCachedStock
                 64 -> R.id.chipCached64
                 96 -> R.id.chipCached96
-                0 -> R.id.chipCachedStock
+                128 -> R.id.chipCached128
+                256 -> R.id.chipCached256
                 else -> View.NO_ID
             }
 
         private fun chipIdToMaxCached(id: Int): Int =
             when (id) {
-                R.id.chipCached32 -> 32
-                R.id.chipCached48 -> 48
+                R.id.chipCachedStock -> 0
                 R.id.chipCached64 -> 64
                 R.id.chipCached96 -> 96
-                R.id.chipCachedStock -> 0
+                R.id.chipCached128 -> 128
+                R.id.chipCached256 -> 256
                 else -> -1
             }
     }
