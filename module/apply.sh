@@ -44,7 +44,9 @@ while ! mkdir "$LOCK_DIR" 2>/dev/null; do
     fi
     sleep 1
 done
-trap 'rm -rf "$LOCK_DIR"' EXIT INT TERM
+trap 'rm -rf "$LOCK_DIR"' EXIT
+# シグナル受信時はロック解放後に処理を続けない。
+trap 'rm -rf "$LOCK_DIR"; exit 143' INT TERM
 
 # 設定ファイルを読み込み、安全な値のみ受け入れる
 if [ -f "$CONF_FILE" ]; then

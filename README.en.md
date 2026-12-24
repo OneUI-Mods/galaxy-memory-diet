@@ -8,7 +8,7 @@ Galaxy Memory Diet pairs a module with a Material 3 manager app to **reduce RAM 
 
 Install or update the stable release through [OneUI Mods Manager](https://github.com/OneUI-Mods/OneUIModsManager) or [GitHub Releases](https://github.com/OneUI-Mods/galaxy-memory-diet/releases/latest).
 
-In v1.0.8, the manager APK includes the module ZIP. Install the APK, grant root access, then tap **Install bundled module** on the status card. The app automatically detects the KernelSU (`ksud`), APatch (`apd`), or Magisk (`magisk`) installer, installs the module, and applies your settings immediately without waiting for a reboot.
+In v1.0.9, the manager APK includes the module ZIP. Install the APK, grant root access, then tap **Install bundled module** on the status card. The app automatically detects the KernelSU (`ksud`), APatch (`apd`), or Magisk (`magisk`) installer, installs the module, and applies your settings immediately without waiting for a reboot.
 
 At launch, the app automatically updates an enabled module if it is older than the bundled version. If the update fails, tap **Update module** to retry.
 
@@ -29,7 +29,7 @@ You normally won’t need to reboot or install a separate ZIP. If you prefer a m
 - **Restrict THP (Transparent Huge Pages) to `madvise`**
   - Reduces 2 MB internal fragmentation in `AnonHugePages`.
 - **Cached background process cap**
-  - v1.0.8 defaults to **Stock (Recommended)** (`max_cached_processes=0`). This clears the override so One UI manages the cap automatically. Manual choices are `64`, `96`, `128`, and `256`.
+  - v1.0.9 defaults to **Stock (Recommended)** (`max_cached_processes=0`). This clears the override so One UI manages the cap automatically. Manual choices are `64`, `96`, `128`, and `256`.
   - On the first upgrade from an older version, the installer changes the saved cap to `0` only if it matches the old default of `48`. Later updates preserve manual settings.
   - To prevent repeated process kills and restarts under One UI 9 DHA, the module restores stock behavior if it detects `CUR_MAX_EMPTY_PROCESSES < 8` immediately after applying a manual cap. It records the reason in `last_apply.log` and checks the saved cap again on the next apply.
 - **Stop always-on Perfetto / atrace**

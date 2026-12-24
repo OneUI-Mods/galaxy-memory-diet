@@ -2,7 +2,7 @@
 # KernelSU / Magisk インストール時の確認・権限設定・旧 service.d スクリプト移行を行う
 
 MOD_VER=$(awk -F= '/^version=/{print $2; exit}' "$MODPATH/module.prop" 2>/dev/null)
-ui_print "- Galaxy Memory Diet (${MOD_VER:-v1.0.8})"
+ui_print "- Galaxy Memory Diet (${MOD_VER:-v1.0.9})"
 MODEL=$(getprop ro.product.model)
 SDK=$(getprop ro.build.version.sdk)
 ui_print "- Device: $MODEL (API $SDK)"

@@ -68,11 +68,26 @@ fi
             SWAPON_BIN="/system/bin/swapon"
             [ -x "$SWAPON_BIN" ] || SWAPON_BIN="swapon"
 
+            # RAM 専用モード以外で、非 VLU の書き戻し制限を退避する。
+            if [ "$ram_only_zram" != "1" ] && [ "$is_vlu" = "0" ]; then
+                wb_en=$(cat /sys/block/zram0/writeback_limit_enable 2>/dev/null | tr -d ' \t\r\n')
+                wb_lim=$(cat /sys/block/zram0/writeback_limit 2>/dev/null | tr -d ' \t\r\n')
+            fi
+
             echo "zram0: early reinit -> [$target_algo] (ram_only=$ram_only_zram disksize=$disksize prev_vlu=${vlu_active:-0})"
             if "$SWAPOFF_BIN" /dev/block/zram0 2>&1; then
                 echo 1 > /sys/block/zram0/reset
+                # backing_dev は初期化前に戻し、書き戻し制限は容量設定後に戻す。
+                if [ "$ram_only_zram" != "1" ] && [ "$is_vlu" = "0" ] &&
+                    [ -n "$backing_now" ] && [ "$backing_now" != "none" ] && [ -e "$backing_now" ]; then
+                    echo "$backing_now" > /sys/block/zram0/backing_dev 2>/dev/null || true
+                fi
                 echo "$target_algo" > /sys/block/zram0/comp_algorithm
                 echo "${disksize:-12884901888}" > /sys/block/zram0/disksize
+                if [ "$ram_only_zram" != "1" ] && [ "$is_vlu" = "0" ]; then
+                    [ -n "$wb_en" ] && [ -w /sys/block/zram0/writeback_limit_enable ] && echo "$wb_en" > /sys/block/zram0/writeback_limit_enable 2>/dev/null || true
+                    [ -n "$wb_lim" ] && [ -w /sys/block/zram0/writeback_limit ] && echo "$wb_lim" > /sys/block/zram0/writeback_limit 2>/dev/null || true
+                fi
                 "$MKSWAP_BIN" /dev/block/zram0 >/dev/null 2>&1
                 "$SWAPON_BIN" /dev/block/zram0 -p 32758 2>/dev/null || "$SWAPON_BIN" /dev/block/zram0
                 echo "zram0: early switched -> $(cat /sys/block/zram0/comp_algorithm 2>/dev/null) (backing=$(cat /sys/block/zram0/backing_dev 2>/dev/null), vlu=$(cat /sys/block/zram0/vlu_init 2>/dev/null || echo 0))"
