@@ -60,6 +60,10 @@ data class MemoryDietConfig(
     }
 
     companion object {
+        /** カーネルの候補は方式名全体で比較する。keep は方式の変更を要求しない。 */
+        fun supportsZramChoice(choice: String, supported: Set<String>): Boolean =
+            choice in VALID_ZRAM_ALGOS && (choice == "keep" || supported.isEmpty() || choice in supported)
+
         /** 許可される ZRAM 圧縮アルゴリズム指定値。 */
         val VALID_ZRAM_ALGOS: Set<String> = setOf("lz4", "zstd", "lzo-rle", "lzo", "keep")
 

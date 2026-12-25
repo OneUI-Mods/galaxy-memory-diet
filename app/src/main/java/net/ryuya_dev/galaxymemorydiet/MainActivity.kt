@@ -3,8 +3,6 @@ package net.ryuya_dev.galaxymemorydiet
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
@@ -14,6 +12,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.ViewModelProvider
 import com.google.android.material.R as MaterialR
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
@@ -25,8 +24,11 @@ import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textview.MaterialTextView
 import net.ryuya_dev.galaxymemorydiet.MemoryDietRepository.BundledModuleAction
+import net.ryuya_dev.galaxymemorydiet.MemoryDietRepository.SnapshotError
+import net.ryuya_dev.galaxymemorydiet.MemoryDietRepository.ZramResult
+import net.ryuya_dev.galaxymemorydiet.MemoryDietViewModel.Notice
+import net.ryuya_dev.galaxymemorydiet.MemoryDietViewModel.Operation
 import java.util.Locale
-import java.util.concurrent.Executors
 
 /**
  * Galaxy Memory Diet のメイン管理画面。
@@ -34,8 +36,7 @@ import java.util.concurrent.Executors
  */
 class MainActivity : AppCompatActivity() {
 
-    private val repository = MemoryDietRepository()
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private lateinit var model: MemoryDietViewModel
 
     private lateinit var rootView: View
     private lateinit var contentContainer: View
@@ -61,6 +62,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var zramChipGroup: ChipGroup
     private lateinit var chipZramLz4: Chip
     private lateinit var chipZramZstd: Chip
+    private lateinit var chipZramLzo: Chip
     private lateinit var chipZramLzoRle: Chip
     private lateinit var chipZramKeep: Chip
 
@@ -75,19 +77,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var switchRamOnlyZram: MaterialSwitch
 
     private lateinit var logText: MaterialTextView
+    private lateinit var restoreButton: MaterialButton
     private lateinit var reapplyButton: MaterialButton
     private lateinit var dropSlabButton: MaterialButton
 
     private var currentConfig: MemoryDietConfig = MemoryDietConfig.defaults()
-    private var lastSnapshot: MemoryDietRepository.DeviceSnapshot? = null
     private var bindingUi: Boolean = false
-    private var busy: Boolean = false
-    private var autoUpdateAttempted: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         if (isMaterialYouEnabled(this)) DynamicColors.applyToActivityIfAvailable(this)
         super.onCreate(savedInstanceState)
-        autoUpdateAttempted = savedInstanceState?.getBoolean(STATE_AUTO_UPDATE_ATTEMPTED) ?: false
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
 
@@ -99,13 +98,20 @@ class MainActivity : AppCompatActivity() {
         setupEdgeToEdgeInsets()
         appVersionView.text = "v${BuildConfig.VERSION_NAME}"
         buildToggleRows()
+        model = ViewModelProvider(this)[MemoryDietViewModel::class.java]
         bindInteractions()
-        refreshSnapshot(userTriggered = false)
+        model.state.observe(this, ::renderState)
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        outState.putBoolean(STATE_AUTO_UPDATE_ATTEMPTED, autoUpdateAttempted)
-        super.onSaveInstanceState(outState)
+    override fun onRestoreInstanceState(savedInstanceState: Bundle) {
+        // Android によるチップ復元をユーザー操作として保存しない。
+        bindingUi = true
+        try {
+            super.onRestoreInstanceState(savedInstanceState)
+        } finally {
+            bindingUi = false
+        }
+        model.state.value?.let { renderControls(it.snapshot) }
     }
 
     private fun bindViews() {
@@ -133,6 +139,7 @@ class MainActivity : AppCompatActivity() {
         zramChipGroup = findViewById(R.id.zramChipGroup)
         chipZramLz4 = findViewById(R.id.chipZramLz4)
         chipZramZstd = findViewById(R.id.chipZramZstd)
+        chipZramLzo = findViewById(R.id.chipZramLzo)
         chipZramLzoRle = findViewById(R.id.chipZramLzoRle)
         chipZramKeep = findViewById(R.id.chipZramKeep)
 
@@ -142,6 +149,7 @@ class MainActivity : AppCompatActivity() {
 
         toggleContainer = findViewById(R.id.toggleContainer)
         logText = findViewById(R.id.logText)
+        restoreButton = findViewById(R.id.restoreButton)
         reapplyButton = findViewById(R.id.reapplyButton)
         dropSlabButton = findViewById(R.id.dropSlabButton)
     }
@@ -197,7 +205,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun bindInteractions() {
-        refreshButton.setOnClickListener { refreshSnapshot(userTriggered = true) }
+        refreshButton.setOnClickListener { model.refresh() }
 
         zramChipGroup.setOnCheckedStateChangeListener { _, checkedIds ->
             if (bindingUi || checkedIds.isEmpty()) return@setOnCheckedStateChangeListener
@@ -205,12 +213,13 @@ class MainActivity : AppCompatActivity() {
                 when (checkedIds.first()) {
                     R.id.chipZramLz4 -> "lz4"
                     R.id.chipZramZstd -> "zstd"
+                    R.id.chipZramLzo -> "lzo"
                     R.id.chipZramLzoRle -> "lzo-rle"
                     R.id.chipZramKeep -> "keep"
                     else -> return@setOnCheckedStateChangeListener
                 }
             if (algo != currentConfig.zramAlgo) {
-                applyUpdatedConfig(currentConfig.copy(zramAlgo = algo), "zram-change")
+                model.save(currentConfig.copy(zramAlgo = algo), "zram-change")
             }
         }
 
@@ -218,7 +227,7 @@ class MainActivity : AppCompatActivity() {
             if (bindingUi || checkedIds.isEmpty()) return@setOnCheckedStateChangeListener
             val value = chipIdToSwappiness(checkedIds.first())
             if (value >= 0 && value != currentConfig.vmSwappiness) {
-                applyUpdatedConfig(currentConfig.copy(vmSwappiness = value), "vm-swappiness")
+                model.save(currentConfig.copy(vmSwappiness = value), "vm-swappiness")
             }
         }
 
@@ -226,7 +235,7 @@ class MainActivity : AppCompatActivity() {
             if (bindingUi || checkedIds.isEmpty()) return@setOnCheckedStateChangeListener
             val value = chipIdToVfsPressure(checkedIds.first())
             if (value >= 0 && value != currentConfig.vmVfsCachePressure) {
-                applyUpdatedConfig(currentConfig.copy(vmVfsCachePressure = value), "vm-vfs")
+                model.save(currentConfig.copy(vmVfsCachePressure = value), "vm-vfs")
             }
         }
 
@@ -234,20 +243,20 @@ class MainActivity : AppCompatActivity() {
             if (bindingUi || checkedIds.isEmpty()) return@setOnCheckedStateChangeListener
             val value = chipIdToMaxCached(checkedIds.first())
             if (value >= 0 && value != currentConfig.maxCachedProcesses) {
-                applyUpdatedConfig(currentConfig.copy(maxCachedProcesses = value), "max-cached")
+                model.save(currentConfig.copy(maxCachedProcesses = value), "max-cached")
             }
         }
 
         switchThpMadvise.setOnCheckedChangeListener { _, isChecked ->
             if (bindingUi || isChecked == currentConfig.thpMadvise) return@setOnCheckedChangeListener
-            applyUpdatedConfig(currentConfig.copy(thpMadvise = isChecked), "toggle-thp")
+            model.save(currentConfig.copy(thpMadvise = isChecked), "toggle-thp")
         }
 
         switchPageClusterZero.setOnCheckedChangeListener { _, isChecked ->
             if (bindingUi || isChecked == currentConfig.vmPageClusterZero) {
                 return@setOnCheckedChangeListener
             }
-            applyUpdatedConfig(
+            model.save(
                 currentConfig.copy(vmPageClusterZero = isChecked),
                 "toggle-page-cluster",
             )
@@ -257,7 +266,7 @@ class MainActivity : AppCompatActivity() {
             if (bindingUi || isChecked == currentConfig.disableBgTracing) {
                 return@setOnCheckedChangeListener
             }
-            applyUpdatedConfig(
+            model.save(
                 currentConfig.copy(disableBgTracing = isChecked),
                 "toggle-tracing",
             )
@@ -267,176 +276,76 @@ class MainActivity : AppCompatActivity() {
             if (bindingUi || isChecked == currentConfig.ramOnlyZram) {
                 return@setOnCheckedChangeListener
             }
-            applyUpdatedConfig(
+            model.save(
                 currentConfig.copy(ramOnlyZram = isChecked),
                 "toggle-ram-only-zram",
             )
         }
 
-        reapplyButton.setOnClickListener { runReapply() }
-        dropSlabButton.setOnClickListener { runDropSlab() }
+        reapplyButton.setOnClickListener { model.reapply() }
+        dropSlabButton.setOnClickListener { model.dropSlab() }
+        restoreButton.setOnClickListener { model.restore() }
     }
 
-    private fun refreshSnapshot(userTriggered: Boolean) {
-        if (busy) return
-        setBusy(
-            isBusy = true,
-            tempTitle = getString(R.string.status_loading_title),
-            tempMsg = getString(R.string.status_loading_msg),
-        )
-        executor.execute {
-            val snapshot = repository.loadSnapshot()
-            mainHandler.post {
-                if (isFinishing || isDestroyed) return@post
-                val action = renderSnapshot(snapshot)
-                if (action == BundledModuleAction.UPDATE && !autoUpdateAttempted) {
-                    autoUpdateAttempted = true
-                    runInstallOrUpdateModule(isUpdate = true)
-                } else if (userTriggered && snapshot.hasRoot && snapshot.moduleInstalled && !snapshot.moduleDisabled) {
-                    showSnack(getString(R.string.status_active_title))
-                }
-            }
-        }
-    }
-
-    private fun runInstallOrUpdateModule(isUpdate: Boolean) {
-        if (busy) return
-        val previous = lastSnapshot ?: return
-        val version = BuildConfig.BUNDLED_MODULE_VERSION_NAME
-        val progress = if (isUpdate) R.string.status_module_updating else R.string.status_module_installing
-        moduleActionButton.visibility = View.GONE
-        setBusy(isBusy = true, tempMsg = getString(progress, version))
-        executor.execute {
-            val result = repository.installBundledModule(applicationContext)
-            // 失敗時は再試行ボタンを維持し、成功時は更新先の状態と適用ログを読み直す。
-            val snapshot = if (result.isSuccess) repository.loadSnapshot() else previous
-            mainHandler.post {
-                if (isFinishing || isDestroyed) return@post
-                renderSnapshot(snapshot)
-                if (result.isSuccess) {
-                    val message = if (isUpdate) R.string.msg_module_updated else R.string.msg_module_installed
-                    showSnack(getString(message, version))
-                } else {
-                    val message = if (isUpdate) R.string.msg_module_update_failed else R.string.msg_module_install_failed
-                    showSnack(getString(message, result.errorSummary().substringAfterLast('\n')))
-                }
-            }
-        }
-    }
-
-    private fun applyUpdatedConfig(updated: MemoryDietConfig, reason: String) {
-        if (busy) return
-        setBusy(isBusy = true, tempMsg = getString(R.string.msg_applying))
-        executor.execute {
-            val applyResult = repository.saveAndApply(updated, reason)
-            val snapshot = repository.loadSnapshot()
-            mainHandler.post {
-                if (isFinishing || isDestroyed) return@post
-                renderSnapshot(snapshot)
-                if (applyResult.isSuccess) {
-                    showApplyResult(snapshot.lastApplyLog, reason == "zram-change")
-                } else {
-                    showSnack(getString(R.string.msg_apply_failed, applyResult.errorSummary()))
-                }
-            }
-        }
-    }
-
-    private fun runReapply() {
-        if (busy) return
-        setBusy(isBusy = true, tempMsg = getString(R.string.msg_applying))
-        executor.execute {
-            val result = repository.reapplyNow()
-            val snapshot = repository.loadSnapshot()
-            mainHandler.post {
-                if (isFinishing || isDestroyed) return@post
-                renderSnapshot(snapshot)
-                if (result.isSuccess) {
-                    showApplyResult(snapshot.lastApplyLog)
-                } else {
-                    showSnack(getString(R.string.msg_apply_failed, result.errorSummary()))
-                }
-            }
-        }
-    }
-
-    private fun showApplyResult(log: String, zramChanged: Boolean = false) {
-        val message = when {
-            zramChanged && log.contains("enable ram_only_zram") -> R.string.msg_applied_zram_next_boot
-            log.contains("max_cached_processes: auto-reverted to stock") -> R.string.msg_cached_reverted
-            else -> R.string.msg_applied
-        }
-        showSnack(getString(message))
-    }
-
-    private fun runDropSlab() {
-        if (busy) return
-        setBusy(isBusy = true, tempMsg = getString(R.string.msg_dropping_slab))
-        executor.execute {
-            val dropResult = repository.dropSlab()
-            val snapshot = repository.loadSnapshot()
-            mainHandler.post {
-                if (isFinishing || isDestroyed) return@post
-                renderSnapshot(snapshot)
-                if (!dropResult.success) {
-                    showSnack(getString(R.string.msg_apply_failed, dropResult.error))
-                } else {
-                    val freedMb = dropResult.freedKb / 1024L
-                    val afterMb = dropResult.afterKb / 1024L
-                    if (freedMb > 0L) {
-                        showSnack(getString(R.string.msg_slab_freed, freedMb, afterMb))
-                    } else {
-                        showSnack(getString(R.string.msg_slab_no_change, afterMb))
-                    }
-                }
-            }
-        }
-    }
-
-    private fun setBusy(isBusy: Boolean, tempTitle: String? = null, tempMsg: String? = null) {
-        busy = isBusy
-        statusProgress.visibility = if (isBusy) View.VISIBLE else View.GONE
-        tempTitle?.let { statusTitle.text = it }
-        tempMsg?.let { statusMessage.text = it }
-        refreshButton.isEnabled = !isBusy
-        moduleActionButton.isEnabled = !isBusy
-        updateControlsEnabled()
-    }
-
-    private fun renderSnapshot(snapshot: MemoryDietRepository.DeviceSnapshot): BundledModuleAction {
-        lastSnapshot = snapshot
+    private fun renderState(state: MemoryDietViewModel.State) {
+        val snapshot = state.snapshot
         currentConfig = snapshot.config
-        val action = MemoryDietRepository.determineBundledModuleAction(
-            snapshot,
-            BuildConfig.BUNDLED_MODULE_VERSION_CODE,
-        )
+        val busy = state.operation != null
+        val action = MemoryDietViewModel.moduleAction(snapshot)
+        val notice = state.notice
+        val message = notice?.let(::noticeMessage)
+        val version = BuildConfig.BUNDLED_MODULE_VERSION_NAME
+        val problem = state.error
         when {
-            !snapshot.hasRoot -> {
+            busy -> {
+                applyStatusCardTone(
+                    MaterialR.attr.colorSecondaryContainer,
+                    MaterialR.attr.colorOnSecondaryContainer,
+                    R.drawable.ic_sync,
+                )
+                statusTitle.setText(R.string.status_loading_title)
+                statusMessage.text = when (state.operation) {
+                    Operation.INSTALL -> getString(R.string.status_module_installing, version)
+                    Operation.UPDATE -> getString(R.string.status_module_updating, version)
+                    Operation.APPLY -> getString(R.string.msg_applying)
+                    Operation.DROP_SLAB -> getString(R.string.msg_dropping_slab)
+                    Operation.RESTORE -> getString(R.string.msg_restoring)
+                    else -> getString(R.string.status_loading_msg)
+                }
+            }
+            problem != null -> {
                 applyStatusCardTone(
                     MaterialR.attr.colorErrorContainer,
                     MaterialR.attr.colorOnErrorContainer,
                     R.drawable.ic_error,
                 )
-                statusTitle.setText(R.string.status_no_root_title)
-                statusMessage.setText(R.string.status_no_root_msg)
+                statusTitle.setText(
+                    when (problem) {
+                        SnapshotError.NO_ROOT -> R.string.status_no_root_title
+                        SnapshotError.TIMEOUT -> R.string.status_timeout_title
+                        SnapshotError.FAILED -> R.string.status_read_failed_title
+                    },
+                )
+                statusMessage.setText(
+                    when {
+                        problem == SnapshotError.NO_ROOT -> R.string.status_no_root_msg
+                        snapshot.hasRoot -> R.string.status_stale_msg
+                        else -> R.string.status_retry_msg
+                    },
+                )
             }
-            !snapshot.moduleInstalled -> {
+            snapshot.removalPending -> showWarning(R.string.status_removing_title, R.string.status_removing_msg)
+            !snapshot.moduleInstalled -> showWarning(R.string.status_no_module_title, R.string.status_no_module_msg)
+            snapshot.moduleDisabled -> showWarning(R.string.status_disabled_title, R.string.status_disabled_msg)
+            !snapshot.canApply -> showWarning(R.string.status_update_title, R.string.status_update_msg)
+            state.needsAttention -> {
                 applyStatusCardTone(
                     MaterialR.attr.colorTertiaryContainer,
                     MaterialR.attr.colorOnTertiaryContainer,
                     R.drawable.ic_warning,
                 )
-                statusTitle.setText(R.string.status_no_module_title)
-                statusMessage.setText(R.string.status_no_module_msg)
-            }
-            snapshot.moduleDisabled -> {
-                applyStatusCardTone(
-                    MaterialR.attr.colorTertiaryContainer,
-                    MaterialR.attr.colorOnTertiaryContainer,
-                    R.drawable.ic_warning,
-                )
-                statusTitle.setText(R.string.status_disabled_title)
-                statusMessage.setText(R.string.status_disabled_msg)
+                statusTitle.setText(R.string.status_check_result)
+                statusMessage.text = message
             }
             else -> {
                 applyStatusCardTone(
@@ -445,24 +354,91 @@ class MainActivity : AppCompatActivity() {
                     R.drawable.ic_check_circle,
                 )
                 statusTitle.setText(R.string.status_active_title)
-                statusMessage.setText(R.string.status_active_msg)
+                statusMessage.text = message ?: getString(R.string.status_active_msg)
             }
         }
 
-        if (action == BundledModuleAction.NONE) {
+        statusProgress.visibility = if (busy) View.VISIBLE else View.GONE
+        refreshButton.isEnabled = !busy
+        if (busy || problem != null || action == BundledModuleAction.NONE) {
             moduleActionButton.visibility = View.GONE
         } else {
             val isUpdate = action == BundledModuleAction.UPDATE
             val label = if (isUpdate) R.string.btn_module_update else R.string.btn_module_install
-            moduleActionButton.text = getString(label, BuildConfig.BUNDLED_MODULE_VERSION_NAME)
-            moduleActionButton.setOnClickListener { runInstallOrUpdateModule(isUpdate) }
+            moduleActionButton.text = getString(label, version)
+            moduleActionButton.setOnClickListener { model.install(isUpdate) }
             moduleActionButton.visibility = View.VISIBLE
         }
         renderMetrics(snapshot)
         renderControls(snapshot)
+        updateControlsEnabled(state.canApply, snapshot.zramSupportedAlgos)
         logText.text = snapshot.lastApplyLog.ifEmpty { getString(R.string.log_empty) }
-        setBusy(isBusy = false)
-        return action
+        if (notice != null && message != null && model.shouldNotify(notice)) showSnack(message)
+    }
+
+    private fun showWarning(title: Int, message: Int) {
+        applyStatusCardTone(
+            MaterialR.attr.colorTertiaryContainer,
+            MaterialR.attr.colorOnTertiaryContainer,
+            R.drawable.ic_warning,
+        )
+        statusTitle.setText(title)
+        statusMessage.setText(message)
+    }
+
+    private fun noticeMessage(notice: Notice): String =
+        when (notice) {
+            is Notice.Installed -> {
+                val result = notice.result
+                val apply = result.apply
+                if (!result.install.isSuccess || apply == null) {
+                    val message = if (notice.update) R.string.msg_module_update_failed else R.string.msg_module_install_failed
+                    getString(message, result.install.errorSummary().substringAfterLast('\n'))
+                } else if (!apply.success) {
+                    getString(R.string.msg_module_apply_failed, applyMessage(apply))
+                } else {
+                    val message = if (notice.update) R.string.msg_module_updated else R.string.msg_module_installed
+                    val installed = getString(message, BuildConfig.BUNDLED_MODULE_VERSION_NAME)
+                    "$installed\n${applyMessage(apply)}"
+                }
+            }
+            is Notice.Applied -> applyMessage(notice.result)
+            is Notice.Restored -> getString(
+                if (notice.result.isSuccess) R.string.msg_restored else R.string.msg_restore_failed,
+            )
+            is Notice.Dropped -> {
+                val result = notice.result
+                val freedMb = result.freedKb / 1024L
+                val afterMb = result.afterKb / 1024L
+                when {
+                    !result.success -> getString(R.string.msg_apply_failed, result.error)
+                    freedMb > 0L -> getString(R.string.msg_slab_freed, freedMb, afterMb)
+                    else -> getString(R.string.msg_slab_no_change, afterMb)
+                }
+            }
+        }
+
+    private fun applyMessage(result: MemoryDietRepository.ApplyResult): String {
+        if (result.command.timedOut) return getString(R.string.msg_apply_timeout)
+        if (!result.command.isSuccess && result.zram != ZramResult.FAILED && !result.cacheFailed) {
+            return getString(R.string.msg_apply_failed, result.command.errorSummary())
+        }
+        val zramMessage = when (result.zram) {
+            ZramResult.APPLIED -> R.string.msg_zram_applied
+            ZramResult.DEFERRED -> R.string.msg_zram_deferred
+            ZramResult.UNSUPPORTED -> R.string.msg_zram_unsupported
+            ZramResult.FAILED -> R.string.msg_zram_failed
+            ZramResult.UNCHANGED -> R.string.msg_zram_unchanged
+            ZramResult.UNKNOWN -> R.string.msg_zram_unknown
+        }
+        return listOfNotNull(
+            when {
+                result.cacheFailed -> getString(R.string.msg_cache_failed)
+                result.cacheReverted -> getString(R.string.msg_cached_reverted)
+                else -> null
+            },
+            getString(zramMessage),
+        ).joinToString("\n")
     }
 
     private fun renderMetrics(snapshot: MemoryDietRepository.DeviceSnapshot) {
@@ -479,6 +455,7 @@ class MainActivity : AppCompatActivity() {
 
         metricModule.text =
             when {
+                snapshot.removalPending -> getString(R.string.status_removing_title)
                 !snapshot.moduleInstalled -> getString(R.string.value_not_installed)
                 snapshot.moduleDisabled -> getString(R.string.value_disabled)
                 else -> {
@@ -551,6 +528,7 @@ class MainActivity : AppCompatActivity() {
                 when (cfg.zramAlgo) {
                     "lz4" -> R.id.chipZramLz4
                     "zstd" -> R.id.chipZramZstd
+                    "lzo" -> R.id.chipZramLzo
                     "lzo-rle" -> R.id.chipZramLzoRle
                     else -> R.id.chipZramKeep
                 }
@@ -577,16 +555,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateControlsEnabled() {
-        val snap = lastSnapshot
-        val ready = !busy && snap != null && snap.hasRoot && snap.moduleInstalled && !snap.moduleDisabled
-        val supported = snap?.zramSupportedAlgos.orEmpty()
-        val hasSupportInfo = supported.isNotEmpty()
-
-        chipZramLz4.isEnabled = ready && (!hasSupportInfo || "lz4" in supported)
-        chipZramZstd.isEnabled = ready && (!hasSupportInfo || "zstd" in supported)
-        chipZramLzoRle.isEnabled = ready && (!hasSupportInfo || "lzo-rle" in supported)
+    private fun updateControlsEnabled(ready: Boolean, supported: Set<String>) {
+        chipZramLz4.isEnabled = ready && MemoryDietConfig.supportsZramChoice("lz4", supported)
+        chipZramZstd.isEnabled = ready && MemoryDietConfig.supportsZramChoice("zstd", supported)
+        chipZramLzo.isEnabled = ready && MemoryDietConfig.supportsZramChoice("lzo", supported)
+        chipZramLzoRle.isEnabled = ready && MemoryDietConfig.supportsZramChoice("lzo-rle", supported)
         chipZramKeep.isEnabled = ready
+        restoreButton.isEnabled = ready
 
         setChipGroupEnabled(swappinessChipGroup, ready)
         setChipGroupEnabled(vfsChipGroup, ready)
@@ -626,17 +601,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showSnack(text: String) {
-        Snackbar.make(rootView, text, Snackbar.LENGTH_SHORT)
+        Snackbar.make(rootView, text, Snackbar.LENGTH_LONG)
+            .setTextMaxLines(5)
             .setAnchorView(actionDock)
             .show()
     }
 
     companion object {
-        private const val STATE_AUTO_UPDATE_ATTEMPTED = "autoUpdateAttempted"
-
-        // 画面再生成時も導入処理を中断せず、新しい画面の状態取得をその後に行う。
-        private val executor = Executors.newSingleThreadExecutor()
-
         private fun swappinessToChipId(value: Int): Int =
             when (value) {
                 40 -> R.id.chipSwap40

@@ -1,5 +1,6 @@
 #!/system/bin/sh
-# KernelSU Manager の Action ボタンから手動再適用と結果確認を行う
 MODDIR=${0%/*}
 sh "$MODDIR/apply.sh" "action"
+apply_status=$?
 cat "$MODDIR/last_apply.log"
+exit "$apply_status"

@@ -4,6 +4,8 @@ import net.ryuya_dev.galaxymemorydiet.MemoryDietRepository.BundledModuleAction
 import net.ryuya_dev.galaxymemorydiet.MemoryDietRepository.Companion.determineBundledModuleAction
 import net.ryuya_dev.galaxymemorydiet.MemoryDietRepository.Companion.parseSnapshotOutput
 import net.ryuya_dev.galaxymemorydiet.MemoryDietRepository.DeviceSnapshot
+import net.ryuya_dev.galaxymemorydiet.MemoryDietRepository.SnapshotError
+import net.ryuya_dev.galaxymemorydiet.MemoryDietRepository.ZramResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -100,5 +102,103 @@ class MemoryDietRepositoryTest {
             val snapshot = installed.copy(moduleVersionCode = version)
             assertEquals(BundledModuleAction.NONE, determineBundledModuleAction(snapshot, 108))
         }
+    }
+
+    @Test
+    fun eitherRemovalFlagBlocksUpdatesAndManualChanges() {
+        for (flag in listOf("MOD_REMOVE", "UPDATE_REMOVE")) {
+            val snapshot = parseSnapshotOutput("MOD_INSTALLED=1\nMOD_VERSION_CODE=110\n$flag=1")
+            assertEquals(flag == "MOD_REMOVE", snapshot.moduleRemovalPending)
+            assertEquals(flag == "UPDATE_REMOVE", snapshot.updateRemovalPending)
+            assertTrue(snapshot.removalPending)
+            assertEquals(BundledModuleAction.NONE, determineBundledModuleAction(snapshot, 111))
+            assertFalse(snapshot.copy(moduleVersionCode = 111).canApply)
+            assertEquals(BundledModuleAction.NONE, determineBundledModuleAction(snapshot.copy(moduleInstalled = false), 111))
+        }
+        assertTrue(installed.copy(moduleVersionCode = 111).canApply)
+    }
+
+    @Test
+    fun snapshotScriptSeparatesUnterminatedConfigAndLog() {
+        val repository = MemoryDietRepository { script, _ ->
+            assertTrue(script.contains("${MemoryDietRepository.MOD_DIR}/remove"))
+            assertTrue(script.contains("${MemoryDietRepository.MOD_UPDATE_DIR}/remove"))
+            assertTrue(script.contains("printf '\\n%s\\n' '===END_CONF==='"))
+            assertTrue(script.contains("printf '\\n%s\\n' '===END_LOG==='"))
+            RootShell.Result(
+                0,
+                "MOD_INSTALLED=1\n===BEGIN_CONF===\nzram_algo=lzo\n===END_CONF===\n" +
+                    "===BEGIN_LOG===\nlast line\n===END_LOG===\n",
+                "", false,
+            )
+        }
+        val result = repository.loadSnapshot() as MemoryDietRepository.Loaded
+        assertEquals("lzo", result.snapshot.config.zramAlgo)
+        assertEquals("last line", result.snapshot.lastApplyLog)
+    }
+
+    @Test
+    fun applyProtocolPreservesPartialFailures() {
+        for (code in ZramResult.entries) {
+            val command = RootShell.Result(0, "ZRAM_RESULT=$code\nCACHE_RESULT=REVERTED\n", "", false)
+            val result = MemoryDietRepository.parseApplyResult(command)
+            assertEquals(code, result.zram)
+            assertEquals(code != ZramResult.FAILED && code != ZramResult.UNKNOWN, result.success)
+            assertTrue(result.cacheReverted)
+        }
+        val missing = MemoryDietRepository.parseApplyResult(RootShell.Result(0, "done", "", false))
+        assertEquals(ZramResult.UNKNOWN, missing.zram)
+        assertFalse(missing.success)
+        val failed = MemoryDietRepository.parseApplyResult(
+            RootShell.Result(1, "ZRAM_RESULT=APPLIED\nCACHE_RESULT=FAILED", "", false),
+        )
+        assertEquals(ZramResult.APPLIED, failed.zram)
+        assertTrue(failed.cacheFailed)
+        assertFalse(failed.success)
+    }
+
+    @Test
+    fun snapshotErrorsAreDistinctAndKeepLastKnownState() {
+        val command = RootShell.Result(-1, "", "io error", false)
+        assertEquals(SnapshotError.NO_ROOT, MemoryDietRepository.parseSnapshotResult(command.copy(exitCode = 77)))
+        assertEquals(SnapshotError.TIMEOUT, MemoryDietRepository.parseSnapshotResult(command.copy(timedOut = true)))
+        assertEquals(SnapshotError.FAILED, MemoryDietRepository.parseSnapshotResult(command))
+        assertEquals(SnapshotError.FAILED, MemoryDietRepository.parseSnapshotResult(command.copy(exitCode = 0)))
+        val current = MemoryDietViewModel.State(installed.copy(moduleVersionCode = 111))
+        assertTrue(current.canApply)
+        val stale = current.refreshed(SnapshotError.TIMEOUT, null)
+        assertEquals(current.snapshot, stale.snapshot)
+        assertFalse(stale.canApply)
+    }
+
+    @Test
+    fun installedSnapshotIsDisplayedEvenWhenApplyFailed() {
+        val installedCommand = RootShell.Result(0, "", "", false)
+        val failed = MemoryDietRepository.parseApplyResult(RootShell.Result(1, "ZRAM_RESULT=FAILED", "", false))
+        val installation = MemoryDietRepository.InstallationResult(installedCommand, failed)
+        val notice = MemoryDietViewModel.Notice.Installed(false, installation)
+        val state = MemoryDietViewModel.State().refreshed(
+            MemoryDietRepository.Loaded(installed.copy(moduleVersionCode = 111)), notice,
+        )
+        assertEquals(111, state.snapshot.moduleVersionCode)
+        assertTrue(state.snapshot.moduleInstalled)
+        assertTrue(installation.install.isSuccess)
+        assertFalse(failed.success)
+        assertTrue(state.needsAttention)
+        assertEquals(notice, state.notice)
+    }
+
+    @Test
+    fun saveWritesOnlyThroughGuardedModuleInvocation() {
+        val repository = MemoryDietRepository { script, timeout ->
+            assertEquals(RootShell.APPLY_TIMEOUT_MS, timeout)
+            assertTrue(script.contains("${MemoryDietRepository.MOD_DIR}/remove"))
+            assertTrue(script.contains("${MemoryDietRepository.MOD_UPDATE_DIR}/remove"))
+            assertTrue(script.contains("/apply.sh\" 'app' save <<'GMD_EOF'\n"))
+            assertTrue(script.endsWith("ram_only_zram=1\nGMD_EOF\n"))
+            RootShell.Result(0, "ZRAM_RESULT=DEFERRED", "", false)
+        }
+        val result = repository.saveAndApply(MemoryDietConfig(ramOnlyZram = true), "invalid reason")
+        assertEquals(ZramResult.DEFERRED, result.zram)
     }
 }

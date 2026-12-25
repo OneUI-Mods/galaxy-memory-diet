@@ -7,9 +7,32 @@ import java.io.IOException
 /**
  * KernelSU / Magisk モジュールと端末メモリ状態の読み書きを担うリポジトリ。
  */
-class MemoryDietRepository {
+class MemoryDietRepository(
+    private val execute: (String, Long) -> RootShell.Result = RootShell::run,
+) {
 
     enum class BundledModuleAction { NONE, INSTALL, UPDATE }
+
+    sealed interface SnapshotResult
+    data class Loaded(val snapshot: DeviceSnapshot) : SnapshotResult
+    enum class SnapshotError : SnapshotResult { NO_ROOT, TIMEOUT, FAILED }
+
+    enum class ZramResult { APPLIED, DEFERRED, UNSUPPORTED, FAILED, UNCHANGED, UNKNOWN }
+
+    data class ApplyResult(
+        val command: RootShell.Result,
+        val zram: ZramResult,
+        val cacheReverted: Boolean,
+        val cacheFailed: Boolean,
+    ) {
+        val success: Boolean
+            get() = command.isSuccess && !cacheFailed && zram != ZramResult.FAILED && zram != ZramResult.UNKNOWN
+
+        val deferredOrUnsupported: Boolean
+            get() = zram == ZramResult.DEFERRED || zram == ZramResult.UNSUPPORTED
+    }
+
+    data class InstallationResult(val install: RootShell.Result, val apply: ApplyResult?)
 
     /**
      * 端末のメモリ・モジュール状態のスナップショット。
@@ -23,27 +46,30 @@ class MemoryDietRepository {
         val memTotalKb: Long,
         val memAvailableKb: Long,
         val slabKb: Long,
-        val slabReclaimableKb: Long,
         val pageTablesKb: Long,
-        val anonHugePagesKb: Long,
         val zramActiveAlgo: String,
         val zramSupportedAlgos: Set<String>,
         val zramOrigBytes: Long,
         val zramComprBytes: Long,
         val zramMemUsedBytes: Long,
-        val zramBackingDev: String,
         val liveSwappiness: Int,
         val liveVfsCachePressure: Int,
         val livePageCluster: Int,
         val liveThpMode: String,
         val liveMaxCached: String,
         val liveTracedState: String,
-        val liveAtraceFlags: String,
         val config: MemoryDietConfig,
         val lastApplyLog: String,
         val moduleVersionCode: Int = 0,
         val liveMaxEmpty: String = "",
+        val moduleRemovalPending: Boolean = false,
+        val updateRemovalPending: Boolean = false,
     ) {
+        val removalPending: Boolean get() = moduleRemovalPending || updateRemovalPending
+        val canApply: Boolean
+            get() = hasRoot && moduleInstalled && !moduleDisabled && !removalPending &&
+                moduleVersionCode >= RESULT_PROTOCOL_VERSION
+
         /** ZRAM 圧縮倍率（orig / compr）を返す。計測不能時は 0.0。 */
         fun zramRatio(): Double =
             if (zramOrigBytes > 0L && zramComprBytes > 0L) {
@@ -64,22 +90,18 @@ class MemoryDietRepository {
                     memTotalKb = 0L,
                     memAvailableKb = 0L,
                     slabKb = 0L,
-                    slabReclaimableKb = 0L,
                     pageTablesKb = 0L,
-                    anonHugePagesKb = 0L,
                     zramActiveAlgo = "",
                     zramSupportedAlgos = emptySet(),
                     zramOrigBytes = 0L,
                     zramComprBytes = 0L,
                     zramMemUsedBytes = 0L,
-                    zramBackingDev = "",
                     liveSwappiness = -1,
                     liveVfsCachePressure = -1,
                     livePageCluster = -1,
                     liveThpMode = "",
                     liveMaxCached = "",
                     liveTracedState = "",
-                    liveAtraceFlags = "",
                     config = MemoryDietConfig.defaults(),
                     lastApplyLog = "",
                 )
@@ -99,21 +121,24 @@ class MemoryDietRepository {
     /**
      * 1 回の Root シェル呼び出しでモジュール状態とライブメモリ指標をまとめて取得する。
      */
-    fun loadSnapshot(): DeviceSnapshot {
+    fun loadSnapshot(): SnapshotResult {
         val script =
             """
-            [ "${'$'}(id -u)" = "0" ] || exit 1
+            user_id=${'$'}(id -u) || exit 1
+            [ -n "${'$'}user_id" ] || exit 1
+            [ "${'$'}user_id" = "0" ] || exit ${RootShell.ROOT_DENIED}
             $SELECT_MODULE_DIR
             if [ -n "${'$'}ACTIVE_DIR" ]; then echo 'MOD_INSTALLED=1'; else echo 'MOD_INSTALLED=0'; fi
             echo "MOD_PENDING=${'$'}PENDING"
+            if [ -e '$MOD_DIR/remove' ]; then echo 'MOD_REMOVE=1'; else echo 'MOD_REMOVE=0'; fi
+            if [ -e '$MOD_UPDATE_DIR/remove' ]; then echo 'UPDATE_REMOVE=1'; else echo 'UPDATE_REMOVE=0'; fi
             if [ -f '$MOD_DIR/disable' ] || [ -f '$MOD_UPDATE_DIR/disable' ]; then echo 'MOD_DISABLED=1'; else echo 'MOD_DISABLED=0'; fi
             if [ -n "${'$'}ACTIVE_DIR" ] && [ -f "${'$'}ACTIVE_DIR/module.prop" ]; then
               awk -F= '/^version=/{print "MOD_VERSION=" ${'$'}2} /^versionCode=/{print "MOD_VERSION_CODE=" ${'$'}2}' "${'$'}ACTIVE_DIR/module.prop" 2>/dev/null
             fi
-            awk '/^(MemTotal|MemAvailable|Slab|SReclaimable|PageTables|AnonHugePages):/{gsub(":","",${'$'}1); print "MEM_" ${'$'}1 "=" ${'$'}2}' /proc/meminfo 2>/dev/null
+            awk '/^(MemTotal|MemAvailable|Slab|PageTables):/{gsub(":","",${'$'}1); print "MEM_" ${'$'}1 "=" ${'$'}2}' /proc/meminfo 2>/dev/null
             if [ -r /sys/block/zram0/comp_algorithm ]; then echo "ZRAM_COMP=${'$'}(cat /sys/block/zram0/comp_algorithm 2>/dev/null)"; fi
             if [ -r /sys/block/zram0/mm_stat ]; then awk '{print "ZRAM_ORIG=" ${'$'}1; print "ZRAM_COMPR=" ${'$'}2; print "ZRAM_MEM=" ${'$'}3}' /sys/block/zram0/mm_stat 2>/dev/null; fi
-            if [ -r /sys/block/zram0/backing_dev ]; then echo "ZRAM_BACKING=${'$'}(cat /sys/block/zram0/backing_dev 2>/dev/null)"; fi
             echo "VM_SWAPPINESS=${'$'}(sysctl -n vm.swappiness 2>/dev/null)"
             echo "VM_VFS=${'$'}(sysctl -n vm.vfs_cache_pressure 2>/dev/null)"
             echo "VM_PAGE_CLUSTER=${'$'}(sysctl -n vm.page-cluster 2>/dev/null)"
@@ -128,25 +153,29 @@ class MemoryDietRepository {
               echo "MAX_CACHED=${'$'}(device_config get activity_manager max_cached_processes 2>/dev/null)"
             fi
             echo "TRACED_SVC=${'$'}(getprop init.svc.traced 2>/dev/null)"
-            echo "ATRACE_FLAGS=${'$'}(getprop debug.atrace.tags.enableflags 2>/dev/null)"
-            echo '$MARKER_BEGIN_CONF'
-            if [ -f '$CONF_FILE' ]; then cat '$CONF_FILE' 2>/dev/null; fi
-            echo '$MARKER_END_CONF'
-            echo '$MARKER_BEGIN_LOG'
+            printf '\n%s\n' '$MARKER_BEGIN_CONF'
+            if [ -f '$CONF_FILE' ]; then cat '$CONF_FILE' || exit 1; fi
+            printf '\n%s\n' '$MARKER_END_CONF'
+            printf '\n%s\n' '$MARKER_BEGIN_LOG'
             if [ -n "${'$'}ACTIVE_DIR" ] && [ -f "${'$'}ACTIVE_DIR/early_zram.log" ]; then cat "${'$'}ACTIVE_DIR/early_zram.log" 2>/dev/null; fi
-            if [ -n "${'$'}ACTIVE_DIR" ] && [ -f "${'$'}ACTIVE_DIR/last_apply.log" ]; then tail -n 25 "${'$'}ACTIVE_DIR/last_apply.log" 2>/dev/null; fi
-            echo '$MARKER_END_LOG'
+            if [ -n "${'$'}ACTIVE_DIR" ] && [ -f "${'$'}ACTIVE_DIR/last_apply.log" ]; then
+              printf '\n'
+              tail -n 25 "${'$'}ACTIVE_DIR/last_apply.log" 2>/dev/null
+            fi
+            printf '\n%s\n' '$MARKER_END_LOG'
             """.trimIndent()
 
-        val result = RootShell.run(script, RootShell.DEFAULT_TIMEOUT_MS)
-        if (!result.isSuccess) {
-            return DeviceSnapshot.noRoot()
-        }
-        return parseSnapshotOutput(result.stdout)
+        return parseSnapshotResult(execute(script, RootShell.DEFAULT_TIMEOUT_MS))
     }
 
-    /** 内蔵 ZIP を導入し、再起動を待たずに新しいスクリプトで設定を適用する。 */
-    fun installBundledModule(context: Context): RootShell.Result {
+    /** 導入済みかどうかは、後続の設定適用の成否とは独立して返す。 */
+    fun installBundledModule(context: Context): InstallationResult {
+        val install = installArchive(context)
+        val apply = if (install.isSuccess) runApply("app-module-update") else null
+        return InstallationResult(install, apply)
+    }
+
+    private fun installArchive(context: Context): RootShell.Result {
         val installDir = File(context.cacheDir, "module-install")
         val archive = File(installDir, "${BuildConfig.BUNDLED_MODULE_ID}.zip")
         return try {
@@ -154,10 +183,12 @@ class MemoryDietRepository {
             context.assets.open("module/${archive.name}").use { input ->
                 archive.outputStream().use { output -> input.copyTo(output) }
             }
-            val result = RootShell.run(installScript(archive), 60_000L)
+            val result = execute(installScript(archive), 60_000L)
             if (result.timedOut) {
                 // su の強制終了で終了時のトラップが実行されなかった場合にも削除する。
-                RootShell.run("rm -f '$INSTALL_ZIP'", 5_000L)
+                if (!execute("rm -f '$INSTALL_ZIP'", 5_000L).isSuccess) {
+                    return result.copy(stderr = "timeout: failed to remove temporary ZIP")
+                }
             }
             result
         } catch (e: IOException) {
@@ -168,37 +199,34 @@ class MemoryDietRepository {
         }
     }
 
-    /**
-     * 設定を保存し、モジュールの apply.sh を実行して即時適用する。
-     */
-    fun saveAndApply(config: MemoryDietConfig, reason: String): RootShell.Result {
-        val safeReason = sanitizeReason(reason)
-        val serialized = config.serialize()
+    /** 設定ファイルの置換もモジュール側の共通ロック内で行う。 */
+    fun saveAndApply(config: MemoryDietConfig, reason: String): ApplyResult =
+        runApply(sanitizeReason(reason), config)
+
+    fun reapplyNow(): ApplyResult = runApply("app-reapply")
+
+    private fun runApply(reason: String, config: MemoryDietConfig? = null): ApplyResult {
         val script = buildString {
-            append("set -e\n")
-            append("mkdir -p '").append(CONF_DIR).append("'\n")
-            append("cat <<'GMD_EOF' > '").append(CONF_FILE).append(".tmp'\n")
-            append(serialized)
-            append("GMD_EOF\n")
-            append("chmod 0644 '").append(CONF_FILE).append(".tmp'\n")
-            append("mv '").append(CONF_FILE).append(".tmp' '").append(CONF_FILE).append("'\n")
-            append(resolveApplyInvocation(safeReason)).append('\n')
+            append(resolveApplyInvocation(reason))
+            if (config != null) {
+                append(" save <<'GMD_EOF'\n")
+                append(config.serialize())
+                append("GMD_EOF\n")
+            }
         }
-        return RootShell.run(script, RootShell.APPLY_TIMEOUT_MS)
+        return parseApplyResult(execute(script, RootShell.APPLY_TIMEOUT_MS))
     }
 
-    /**
-     * 現在の設定で apply.sh を再実行する。
-     */
-    fun reapplyNow(): RootShell.Result =
-        RootShell.run(resolveApplyInvocation("app-reapply"), RootShell.APPLY_TIMEOUT_MS)
+    /** Android サービスの利用可能な時点で、永続設定の復元と読み戻しを行う。 */
+    fun restoreDefaults(): RootShell.Result =
+        execute(resolveApplyInvocation("restore-stock"), RootShell.APPLY_TIMEOUT_MS)
 
     /**
      * 不要な Slab（dentry/inode）のみを安全に解放する。
      */
     fun dropSlab(): SlabDropResult {
         val result =
-            RootShell.run(resolveApplyInvocation("drop-slab"), RootShell.DEFAULT_TIMEOUT_MS)
+            execute(resolveApplyInvocation("drop-slab"), RootShell.DEFAULT_TIMEOUT_MS)
         if (!result.isSuccess) {
             return SlabDropResult(success = false, freedKb = 0L, afterKb = 0L, error = result.errorSummary())
         }
@@ -217,6 +245,7 @@ class MemoryDietRepository {
         const val CONF_DIR = "/data/adb/galaxy_memory_diet"
         const val CONF_FILE = "$CONF_DIR/config.conf"
 
+        private const val RESULT_PROTOCOL_VERSION = 111
         private val SAFE_REASON_REGEX = Regex("^[a-zA-Z0-9_-]{1,32}$")
 
         private const val MARKER_BEGIN_CONF = "===BEGIN_CONF==="
@@ -230,9 +259,9 @@ class MemoryDietRepository {
             bundledVersionCode: Int,
         ): BundledModuleAction =
             when {
-                !snapshot.hasRoot -> BundledModuleAction.NONE
+                !snapshot.hasRoot || snapshot.removalPending || snapshot.moduleDisabled -> BundledModuleAction.NONE
                 !snapshot.moduleInstalled -> BundledModuleAction.INSTALL
-                !snapshot.moduleDisabled && snapshot.moduleVersionCode < bundledVersionCode ->
+                snapshot.moduleVersionCode < bundledVersionCode ->
                     BundledModuleAction.UPDATE
                 else -> BundledModuleAction.NONE
             }
@@ -250,13 +279,25 @@ class MemoryDietRepository {
             fi
             """.trimIndent()
 
+        // スナップショット取得後に管理アプリで削除予約された場合にも、実行直前に中止する。
+        private val CHECK_REMOVAL =
+            """
+            if [ -e '$MOD_DIR/remove' ] || [ -e '$MOD_UPDATE_DIR/remove' ]; then
+              echo 'module removal pending' >&2
+              exit 1
+            fi
+            """.trimIndent()
+
         private fun resolveApplyInvocation(safeReason: String): String =
             $$"""
+            $$CHECK_REMOVAL
             $$SELECT_MODULE_DIR
             if [ -z "$ACTIVE_DIR" ] || [ ! -f "$ACTIVE_DIR/apply.sh" ]; then
               echo 'apply.sh not found' >&2
               exit 127
             fi
+            version_code=$(awk -F= '/^versionCode=/{print $2; exit}' "$ACTIVE_DIR/module.prop")
+            [ "$version_code" -ge $$RESULT_PROTOCOL_VERSION ] || exit 1
             sh "$ACTIVE_DIR/apply.sh" '$$safeReason'
             """.trimIndent()
 
@@ -269,6 +310,7 @@ class MemoryDietRepository {
             rm -f "$ZIP"
             (umask 077; set -C; cat '$${archive.absolutePath}' > "$ZIP")
             chmod 0600 "$ZIP"
+            $$CHECK_REMOVAL
             if [ -x /data/adb/ksud ]; then
               /data/adb/ksud module install "$ZIP"
             elif [ -x /data/adb/ksu/bin/ksud ]; then
@@ -290,8 +332,28 @@ class MemoryDietRepository {
               echo 'Installed module version mismatch' >&2
               exit 1
             fi
-            sh "$ACTIVE_DIR/apply.sh" "app-module-update"
             """.trimIndent()
+
+        internal fun parseSnapshotResult(result: RootShell.Result): SnapshotResult =
+            when {
+                result.timedOut -> SnapshotError.TIMEOUT
+                result.rootDenied -> SnapshotError.NO_ROOT
+                !result.isSuccess || !result.stdout.trimEnd().endsWith(MARKER_END_LOG) ||
+                    !result.stdout.contains("\n$MARKER_END_CONF\n") -> SnapshotError.FAILED
+                else -> Loaded(parseSnapshotOutput(result.stdout))
+            }
+
+        internal fun parseApplyResult(result: RootShell.Result): ApplyResult {
+            val fields = parseKeyValues(result.stdout)
+            val zram = ZramResult.entries.firstOrNull { it.name == fields["ZRAM_RESULT"] }
+                ?: ZramResult.UNKNOWN
+            return ApplyResult(
+                result,
+                zram,
+                cacheReverted = fields["CACHE_RESULT"] == "REVERTED",
+                cacheFailed = fields["CACHE_RESULT"] == "FAILED",
+            )
+        }
 
         private fun sanitizeReason(reason: String?): String =
             if (reason != null && SAFE_REASON_REGEX.matches(reason)) reason else "app"
@@ -334,21 +396,20 @@ class MemoryDietRepository {
                 hasRoot = true,
                 moduleInstalled = kv["MOD_INSTALLED"] == "1",
                 moduleDisabled = kv["MOD_DISABLED"] == "1",
+                moduleRemovalPending = kv["MOD_REMOVE"] == "1",
+                updateRemovalPending = kv["UPDATE_REMOVE"] == "1",
                 pendingReboot = kv["MOD_PENDING"] == "1",
                 moduleVersion = kv["MOD_VERSION"].orEmpty(),
                 moduleVersionCode = kv["MOD_VERSION_CODE"]?.toIntOrNull() ?: 0,
                 memTotalKb = kv["MEM_MemTotal"]?.toLongOrNull() ?: 0L,
                 memAvailableKb = kv["MEM_MemAvailable"]?.toLongOrNull() ?: 0L,
                 slabKb = kv["MEM_Slab"]?.toLongOrNull() ?: 0L,
-                slabReclaimableKb = kv["MEM_SReclaimable"]?.toLongOrNull() ?: 0L,
                 pageTablesKb = kv["MEM_PageTables"]?.toLongOrNull() ?: 0L,
-                anonHugePagesKb = kv["MEM_AnonHugePages"]?.toLongOrNull() ?: 0L,
                 zramActiveAlgo = activeAlgo,
                 zramSupportedAlgos = supportedAlgos,
                 zramOrigBytes = kv["ZRAM_ORIG"]?.toLongOrNull() ?: 0L,
                 zramComprBytes = kv["ZRAM_COMPR"]?.toLongOrNull() ?: 0L,
                 zramMemUsedBytes = kv["ZRAM_MEM"]?.toLongOrNull() ?: 0L,
-                zramBackingDev = kv["ZRAM_BACKING"].orEmpty(),
                 liveSwappiness = kv["VM_SWAPPINESS"]?.toIntOrNull() ?: -1,
                 liveVfsCachePressure = kv["VM_VFS"]?.toIntOrNull() ?: -1,
                 livePageCluster = kv["VM_PAGE_CLUSTER"]?.toIntOrNull() ?: -1,
@@ -356,7 +417,6 @@ class MemoryDietRepository {
                 liveMaxCached = kv["MAX_CACHED"].orEmpty(),
                 liveMaxEmpty = kv["MAX_EMPTY"].orEmpty(),
                 liveTracedState = kv["TRACED_SVC"].orEmpty(),
-                liveAtraceFlags = kv["ATRACE_FLAGS"].orEmpty(),
                 config = MemoryDietConfig.parse(confBuilder.toString()),
                 lastApplyLog = logBuilder.toString().trim(),
             )

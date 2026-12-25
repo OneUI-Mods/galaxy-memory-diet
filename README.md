@@ -8,20 +8,28 @@ Samsung Galaxy / One UI（Android 17 / API 37 以降）向けに、**機能を�
 
 安定版は [OneUI Mods Manager](https://github.com/OneUI-Mods/OneUIModsManager) または [GitHub Releases](https://github.com/OneUI-Mods/galaxy-memory-diet/releases/latest) から導入・更新できます。
 
-v1.0.10 では管理アプリの APK にモジュール ZIP が内蔵されています。APK をインストールして Root 権限を許可したら、ステータスカードの「**内蔵モジュールを導入**」をタップするだけです。アプリが KernelSU（`ksud`）・APatch（`apd`）・Magisk（`magisk`）のインストーラを自動検出してモジュールを導入し、再起動を待たずに設定を適用します。
+管理アプリ v1.0.11 の APK には同じ版のモジュール ZIP が内蔵されています。APK をインストールして Root 権限を許可したら、ステータスカードの「**内蔵モジュールを導入**」をタップするだけです。アプリが KernelSU（`ksud`）・APatch（`apd`）・Magisk（`magisk`）のインストーラを自動検出してモジュールを導入し、再起動を待たずに設定を適用します。
 
-アプリ起動時に、有効なモジュールが内蔵版より古ければ自動更新します。失敗した場合は「**モジュールを更新**」で再試行できます。
+アプリ起動時に、有効なモジュールが内蔵版より古ければ自動更新します。削除予約中は更新と手動適用を停止します。更新に失敗した場合は「**モジュールを更新**」で再試行できます。設定の変更や復元には適用結果を返せる v1.0.11 以降のモジュールが必要です。導入後に設定の適用だけが失敗した場合は、ログを確認して「**今すぐ再適用**」を使ってください。
 
-通常は再起動も ZIP の手動導入も不要です。手動で導入したい場合は、単体の `dist/galaxy-memory-diet-<version>.zip` も利用できます。
+通常は再起動も ZIP の手動導入も不要です。手動で導入したい場合は、単体の `dist/galaxy-memory-diet-<version>.zip` を Root 管理アプリから導入してください。リカバリーからの導入には対応していません。
+
+## モジュールを削除する前に
+
+1. 端末の起動後、Galaxy Memory Diet の適用ログ下にある「**削除前にキャッシュ上限とトレースを復元**」を押します。すでに削除を予約している場合は Root 管理アプリで予約を取り消し、Galaxy Memory Diet で「更新」を押します。
+2. キャッシュ上限の上書き解除と、次回起動時のトレース有効化を確認するメッセージを待ちます。アプリは `device_config` と `persist.traced.enable` を読み戻し、結果を適用ログに記録します。復元に失敗した場合はログを確認し、削除前に再試行してください。
+3. Root 管理アプリからモジュールを削除し、再起動します。VM・THP などの一時設定は再起動時に端末の初期設定に戻ります。
+
+起動初期に実行される `uninstall.sh` は設定ファイルと移行記録のみを削除します。復元操作を省くとキャッシュ上限とトレースの永続設定が残ることがあります。
 
 ## 主な機能
 
 - **ZRAM 圧縮アルゴリズム切替 & Samsung VLU 安全保護**（既定: `lz4`）
-  - 既定の `lz4` は圧縮率と展開速度のバランスを重視しています。アプリから `zstd`（高圧縮）・`lzo-rle`（標準）・`keep`（変更しない）も選べます。
+  - 既定の `lz4` は圧縮率と展開速度のバランスを重視しています。アプリから `zstd`（高圧縮）・`lzo-rle`（標準）・`lzo`・`keep`（変更しない）も選べます。
   - 起動初期（`post-fs-data`）に Samsung VLU がまだ接続されていなければ、必要に応じて `zram0` を再初期化し、指定の圧縮方式を適用します。通常モードで Samsung VLU Swap（RAM Plus の NAND 退避）が稼働中の場合は、カーネルパニックを防ぐため再初期化せず、純正 VLU を維持します。
 - **RAM 専用 ZRAM モード（`ram_only_zram`、既定オフ）**
   - RAM Plus の NAND 退避（VLU）を無効化し、ZRAM に RAM だけを使います。QPaCE ハードウェア圧縮を維持したまま、ZRAM 圧縮アルゴリズムを即時に切り替えられます。
-  - 動作中に再構築する際は、`swapoff` 前に `MemAvailable` が `ZRAM orig + 512 MB` を超えていることを確認します。空きメモリが足りない場合は、次回起動時まで再構築を見送ります。
+  - 動作中に再構築する際は、`swapoff` 前に `MemAvailable` が `ZRAM orig + 512 MB` を超えていることを確認します。空きメモリ不足や使用量・容量の取得失敗時は再構築を延期します。切り替え後にスワップの稼働を確認し、失敗時には旧方式と容量での復旧を試みます。VLU の再接続は行いません。復旧できても切り替え失敗として記録します。
 - **カーネル VM チューニング**
   - `vm.swappiness`（推奨: `60`）
   - `vm.vfs_cache_pressure`（推奨: `150`）
@@ -29,9 +37,9 @@ v1.0.10 では管理アプリの APK にモジュール ZIP が内蔵されて�
 - **THP（Transparent Huge Pages）の `madvise` 限定**
   - `AnonHugePages` の 2MB 単位の内部断片化を抑制します。
 - **背景キャッシュプロセス上限の調整**
-  - v1.0.10 の既定は「標準（推奨）」（`max_cached_processes=0`）です。上書きを解除し、One UI に自動調整を任せます。手動では `64`・`96`・`128`・`256` を選べます。
+  - 既定は「標準（推奨）」（`max_cached_processes=0`）です。上書きを解除し、One UI に自動調整を任せます。手動では `64`・`96`・`128`・`256` を選べます。
   - 旧版からの初回更新時に、保存値が旧既定値の `48` なら `0` に移行します。以降の更新では手動設定を維持します。
-  - One UI 9 の DHA によるプロセスの終了・再起動の繰り返しを防ぐため、手動適用直後に `CUR_MAX_EMPTY_PROCESSES < 8` を検出すると標準に戻し、理由を `last_apply.log` に記録します。保存値は維持され、次回適用時に再判定します。
+  - One UI 9 の DHA によるプロセスの終了・再起動の繰り返しを防ぐため、要求した上限が反映された時点で `CUR_MAX_EMPTY_PROCESSES < 8` を検出すると標準に戻します。4 回の確認で反映を確認できない場合も上書きの解除を試み、適用失敗として `last_apply.log` に記録します。保存値は維持され、次回適用時に再判定します。
 - **常時 Perfetto / atrace の停止**
   - バックグラウンドの `traced` / `traced_probes` を停止し、`debug.atrace.tags.enableflags` を 0 に設定します。常駐メモリを約 70 MB 節約し、毎フレームの計測負荷を抑えます。
 - **ワンタップ Slab 回収 & ログ閲覧**
@@ -40,16 +48,14 @@ v1.0.10 では管理アプリの APK にモジュール ZIP が内蔵されて�
   - アプリ内の **Material You** スイッチで、壁紙の色に合わせる Dynamic Color（オン）と標準のブルーテーマ（オフ）をすぐに切り替えられます。
 - **フルスクリーンのライセンス画面**
   - アプリ本体とオープンソースライブラリの名前・ライセンスをまとめて一覧表示します。詳細画面ではライブラリの ID を確認でき、ライセンス本文をコピーできます。
-- **安全なアンインストール**
-  - モジュール削除時の `uninstall.sh` で `max_cached_processes`・THP・`traced` を標準設定へ戻します。
 
 ## 構成・対応環境
 
 - **対応環境** — Samsung Galaxy / One UI（Android 17 / API 37 以降）で KernelSU / APatch / Magisk のいずれかを使用
-- `module/` — 3 環境共通のモジュール本体（`module.prop`, `customize.sh`, `post-fs-data.sh`, `service.sh`, `action.sh`, `apply.sh`, `uninstall.sh`）
+- `module/` — 3 環境共通のモジュール本体（`module.prop`, `customize.sh`, `common.sh`, `zram.sh`, `post-fs-data.sh`, `service.sh`, `action.sh`, `apply.sh`, `uninstall.sh`）
 - `app/` — Kotlin 製の Material 3 管理アプリ（`net.ryuya_dev.galaxymemorydiet`）
   - リリース APK は R8 によるコード圧縮とリソース縮小に加え、提供ロケールを日本語・英語に絞って軽量化しています。
-- `scripts/build-zip.py` — モジュール ZIP と `SHA256SUMS.txt` を `dist/` に生成し、署名済みのリリース APK があれば同じ場所にコピーします。
+- `scripts/build-zip.py` — リリース APK とその `output-metadata.json` が必要です。バージョン名・コードと内蔵 ZIP のバイト一致を検査し、合格した場合に APK・ZIP・チェックサムを `dist/` に配置します。
 
 ## ビルド
 

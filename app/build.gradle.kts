@@ -52,8 +52,11 @@ android {
         applicationId = "net.ryuya_dev.galaxymemorydiet"
         minSdk = 37
         targetSdk = 37
-        versionCode = 110
-        versionName = "1.0.10"
+        versionCode = 111
+        versionName = "1.0.11"
+        require(versionCode == bundledModuleVersionCode && "v$versionName" == bundledModuleVersion) {
+            "アプリと module.prop のバージョンが一致しません"
+        }
         buildConfigField("String", "BUNDLED_MODULE_ID", "\"$bundledModuleId\"")
         buildConfigField("String", "BUNDLED_MODULE_VERSION_NAME", "\"$bundledModuleVersion\"")
         buildConfigField("int", "BUNDLED_MODULE_VERSION_CODE", bundledModuleVersionCode.toString())

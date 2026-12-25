@@ -1,12 +1,6 @@
 #!/system/bin/sh
-# アンインストール時にキャッシュプロセス上限と Perfetto トレースを標準状態へ戻す
+# 起動初期のため Android サービスを呼ばない。
 MODDIR=${0%/*}
-rm -rf "$MODDIR/.apply.lock"
-
-device_config delete activity_manager max_cached_processes >/dev/null 2>&1 || true
-if [ -w /sys/kernel/mm/transparent_hugepage/enabled ]; then
-    echo always > /sys/kernel/mm/transparent_hugepage/enabled 2>/dev/null || true
-fi
-setprop persist.traced.enable 1 2>/dev/null || true
-start traced 2>/dev/null || true
-start traced_probes 2>/dev/null || true
+. "$MODDIR/common.sh" || exit 1
+acquire_lock 0 || exit 1
+rm -f "$CONF_FILE" "$CONF_DIR/.migrated_max_cached_stock_v108"

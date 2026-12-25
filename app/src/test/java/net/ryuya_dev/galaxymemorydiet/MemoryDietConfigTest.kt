@@ -119,21 +119,17 @@ class MemoryDietConfigTest {
             MEM_MemTotal=15395348
             MEM_MemAvailable=7800000
             MEM_Slab=420000
-            MEM_SReclaimable=120000
             MEM_PageTables=110000
-            MEM_AnonHugePages=4096
             ZRAM_COMP=lzo lzo-rle [lz4] zstd
             ZRAM_ORIG=3000000000
             ZRAM_COMPR=1000000000
             ZRAM_MEM=1048576000
-            ZRAM_BACKING=/dev/block/sda
             VM_SWAPPINESS=60
             VM_VFS=150
             VM_PAGE_CLUSTER=0
             THP_RAW=always [madvise] never
             MAX_CACHED=48
             TRACED_SVC=stopped
-            ATRACE_FLAGS=0
             ===BEGIN_CONF===
             zram_algo=lz4
             vm_swappiness=60
@@ -157,5 +153,26 @@ class MemoryDietConfigTest {
         assertEquals("48", snap.liveMaxCached)
         assertEquals("stopped", snap.liveTracedState)
         assertTrue(snap.lastApplyLog.contains("zram0: already [lz4]"))
+    }
+
+    @Test
+    fun lzo_requiresItsOwnKernelToken() {
+        val supported = linkedSetOf<String>()
+        val active = MemoryDietRepository.parseBracketedToken("  [lzo-rle]\tlz4 ", supported)
+        assertEquals("lzo-rle", active)
+        assertFalse(MemoryDietConfig.supportsZramChoice("lzo", supported))
+        assertTrue(MemoryDietConfig.supportsZramChoice("lzo-rle", supported))
+        assertTrue(MemoryDietConfig.supportsZramChoice("keep", supported))
+        assertFalse(MemoryDietConfig.supportsZramChoice("lzo-rle", setOf("lzo")))
+        assertEquals("lzo", MemoryDietConfig.parse("zram_algo=lzo").zramAlgo)
+        assertEquals("lzo-rle", MemoryDietConfig.parse("zram_algo=lzo-rle").zramAlgo)
+    }
+
+    @Test
+    fun parse_lastValueWithoutNewline() {
+        val config = MemoryDietConfig.parse("zram_algo=lzo\r\nram_only_zram = 1 # 最終行")
+        assertEquals("lzo", config.zramAlgo)
+        assertTrue(config.ramOnlyZram)
+        assertEquals(config, MemoryDietConfig.parse(config.serialize().trimEnd()))
     }
 }

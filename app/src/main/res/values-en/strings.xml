@@ -11,12 +11,21 @@
     <string name="status_loading_msg">Reading module and kernel memory state via root</string>
     <string name="status_no_root_title">Root Required</string>
     <string name="status_no_root_msg">Grant this app root access in KernelSU, APatch, or Magisk.</string>
+    <string name="status_timeout_title">Root request timed out</string>
+    <string name="status_read_failed_title">Could not read device status</string>
+    <string name="status_stale_msg">Showing the last known values. Tap Refresh to try again.</string>
+    <string name="status_retry_msg">Tap Refresh to try again.</string>
+    <string name="status_removing_title">Module removal pending</string>
+    <string name="status_removing_msg">Updates and changes are paused. To restore settings first, cancel removal in your root manager.</string>
+    <string name="status_update_title">Module update required</string>
+    <string name="status_update_msg">Update the module to enable verified settings changes.</string>
     <string name="status_no_module_title">Module Not Installed</string>
     <string name="status_no_module_msg">Install the bundled module to apply your settings immediately.</string>
     <string name="status_disabled_title">Module Disabled</string>
     <string name="status_disabled_msg">Enable Galaxy Memory Diet in your root manager.</string>
+    <string name="status_check_result">Check the result</string>
     <string name="status_active_title">Optimization Active</string>
-    <string name="status_active_msg">Applied automatically at boot; changes take effect immediately.</string>
+    <string name="status_active_msg">Settings apply at boot. ZRAM changes may be deferred depending on device status.</string>
 
     <string name="btn_module_install">Install bundled module (%1$s)</string>
     <string name="btn_module_update">Update module (%1$s)</string>
@@ -47,6 +56,7 @@
     <string name="zram_lz4">lz4 (Fast · Recommended)</string>
     <string name="zram_zstd">zstd (Max Ratio)</string>
     <string name="zram_lzo_rle">lzo-rle (Stock)</string>
+    <string name="zram_lzo">lzo</string>
     <string name="zram_keep">Keep Stock</string>
 
     <string name="section_vm_title">VM &amp; Cached Process Tuning</string>
@@ -65,19 +75,30 @@
     <string name="feat_no_trace_title">Stop Always-On Perfetto / atrace</string>
     <string name="feat_no_trace_desc">Stops background bugreport tracing (~70 MB traced ring buffer + per-frame trace_marker overhead).</string>
     <string name="feat_ram_only_zram_title">RAM-Only ZRAM Mode (Disable VLU)</string>
-    <string name="feat_ram_only_zram_desc">Off by default. Detaches Samsung VLU / RAM Plus NAND writeback so ZRAM algorithm switching works live with zero panic while keeping QPaCE hardware compression active.</string>
+    <string name="feat_ram_only_zram_desc">Off by default. Detaches Samsung VLU / RAM Plus NAND writeback so ZRAM algorithm switching can run live while keeping QPaCE hardware compression active.</string>
 
     <string name="section_log_title">Last Apply Log</string>
     <string name="log_empty">No apply log yet.</string>
 
     <string name="btn_reapply">Reapply Now</string>
     <string name="btn_drop_slab">Drop Slab</string>
-    <string name="footer_safety_note">All settings are saved to /data/adb/galaxy_memory_diet/config.conf and cleanly restored on uninstall.</string>
+    <string name="btn_restore">Restore cache and tracing before removal</string>
+    <string name="footer_safety_note">Before removing the module, restore persistent settings below the log.</string>
+    <string name="msg_restoring">Restoring persistent settings…</string>
+    <string name="msg_restored">Verified the cache override was cleared and tracing was enabled for the next boot. Remove the module and reboot.</string>
+    <string name="msg_restore_failed">Could not verify restoration. Check the log and retry before removal.</string>
+    <string name="msg_module_apply_failed">Module installed, but settings could not be applied. %1$s</string>
 
     <string name="msg_applying">Applying settings…</string>
-    <string name="msg_applied">Settings applied</string>
+    <string name="msg_zram_applied">ZRAM switched and swap is active.</string>
+    <string name="msg_zram_unchanged">ZRAM settings are unchanged.</string>
+    <string name="msg_zram_deferred">ZRAM change deferred. Check available memory and VLU status in the log.</string>
+    <string name="msg_zram_unsupported">The selected ZRAM configuration is unavailable on this device.</string>
+    <string name="msg_zram_failed">ZRAM change failed. Check the log for the recovery result.</string>
+    <string name="msg_zram_unknown">Could not confirm the ZRAM result.</string>
+    <string name="msg_apply_timeout">Request timed out. Wait a moment, then refresh the status.</string>
+    <string name="msg_cache_failed">Could not verify the cached process cap.</string>
     <string name="msg_cached_reverted">Restored the stock cap because the empty process limit fell below 8.</string>
-    <string name="msg_applied_zram_next_boot">Saved. Stock VLU kept active; enable RAM-Only ZRAM Mode to switch algorithms safely.</string>
     <string name="msg_apply_failed">Apply failed: %1$s</string>
     <string name="msg_dropping_slab">Reclaiming stale slab caches…</string>
     <string name="msg_slab_freed">Reclaimed %1$d MB slab (Current Slab: %2$d MB)</string>
