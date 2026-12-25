@@ -8,7 +8,7 @@ Samsung Galaxy / One UI（Android 17 / API 37 以降）向けに、**機能を�
 
 安定版は [OneUI Mods Manager](https://github.com/OneUI-Mods/OneUIModsManager) または [GitHub Releases](https://github.com/OneUI-Mods/galaxy-memory-diet/releases/latest) から導入・更新できます。
 
-v1.0.9 では管理アプリの APK にモジュール ZIP が内蔵されています。APK をインストールして Root 権限を許可したら、ステータスカードの「**内蔵モジュールを導入**」をタップするだけです。アプリが KernelSU（`ksud`）・APatch（`apd`）・Magisk（`magisk`）のインストーラを自動検出してモジュールを導入し、再起動を待たずに設定を適用します。
+v1.0.10 では管理アプリの APK にモジュール ZIP が内蔵されています。APK をインストールして Root 権限を許可したら、ステータスカードの「**内蔵モジュールを導入**」をタップするだけです。アプリが KernelSU（`ksud`）・APatch（`apd`）・Magisk（`magisk`）のインストーラを自動検出してモジュールを導入し、再起動を待たずに設定を適用します。
 
 アプリ起動時に、有効なモジュールが内蔵版より古ければ自動更新します。失敗した場合は「**モジュールを更新**」で再試行できます。
 
@@ -29,7 +29,7 @@ v1.0.9 では管理アプリの APK にモジュール ZIP が内蔵されてい
 - **THP（Transparent Huge Pages）の `madvise` 限定**
   - `AnonHugePages` の 2MB 単位の内部断片化を抑制します。
 - **背景キャッシュプロセス上限の調整**
-  - v1.0.9 の既定は「標準（推奨）」（`max_cached_processes=0`）です。上書きを解除し、One UI に自動調整を任せます。手動では `64`・`96`・`128`・`256` を選べます。
+  - v1.0.10 の既定は「標準（推奨）」（`max_cached_processes=0`）です。上書きを解除し、One UI に自動調整を任せます。手動では `64`・`96`・`128`・`256` を選べます。
   - 旧版からの初回更新時に、保存値が旧既定値の `48` なら `0` に移行します。以降の更新では手動設定を維持します。
   - One UI 9 の DHA によるプロセスの終了・再起動の繰り返しを防ぐため、手動適用直後に `CUR_MAX_EMPTY_PROCESSES < 8` を検出すると標準に戻し、理由を `last_apply.log` に記録します。保存値は維持され、次回適用時に再判定します。
 - **常時 Perfetto / atrace の停止**

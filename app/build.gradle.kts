@@ -52,8 +52,8 @@ android {
         applicationId = "net.ryuya_dev.galaxymemorydiet"
         minSdk = 37
         targetSdk = 37
-        versionCode = 109
-        versionName = "1.0.9"
+        versionCode = 110
+        versionName = "1.0.10"
         buildConfigField("String", "BUNDLED_MODULE_ID", "\"$bundledModuleId\"")
         buildConfigField("String", "BUNDLED_MODULE_VERSION_NAME", "\"$bundledModuleVersion\"")
         buildConfigField("int", "BUNDLED_MODULE_VERSION_CODE", bundledModuleVersionCode.toString())
