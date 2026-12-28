@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Galaxy Memory Diet</string>
+    <string name="brand">KernelSU Memory Tuner</string>
+    <string name="headline">内存精简与 ZRAM 管理</string>
+    <string name="intro">在不削减任何功能的前提下，安全调优 ZRAM 压缩方式（兼顾速度与压缩比）、内核 VM 参数、THP、缓存进程上限及后台常驻追踪。</string>
+
+    <string name="status_label">当前状态</string>
+    <string name="btn_refresh">刷新</string>
+    <string name="status_loading_title">加载中…</string>
+    <string name="status_loading_msg">正在通过 Root 读取模块与内核内存状态</string>
+    <string name="status_no_root_title">需要 Root 权限</string>
+    <string name="status_no_root_msg">请在 KernelSU、APatch 或 Magisk 管理应用中授予此应用 Root 权限。</string>
+    <string name="status_timeout_title">Root 请求超时</string>
+    <string name="status_read_failed_title">无法获取设备状态</string>
+    <string name="status_stale_msg">当前显示的是上次读取的值。请点击“刷新”重新获取。</string>
+    <string name="status_retry_msg">请点击“刷新”重试。</string>
+    <string name="status_removing_title">模块已预约卸载</string>
+    <string name="status_removing_msg">卸载预约期间已暂停更新和设置应用。如需先恢复设置，请在 Root 管理应用中取消卸载预约。</string>
+    <string name="status_update_title">需要更新模块</string>
+    <string name="status_update_msg">请更新模块至可验证应用结果的版本。</string>
+    <string name="status_no_module_title">未安装模块</string>
+    <string name="status_no_module_msg">安装内置模块后即可立即应用设置。</string>
+    <string name="status_disabled_title">模块已禁用</string>
+    <string name="status_disabled_msg">请在 Root 管理应用中启用 Galaxy Memory Diet。</string>
+    <string name="status_check_result">请确认应用结果</string>
+    <string name="status_active_title">优化已生效</string>
+    <string name="status_active_msg">设置将在开机时自动应用。ZRAM 切换可能会根据设备状态延期执行。</string>
+
+    <string name="btn_module_install">安装内置模块（%1$s）</string>
+    <string name="btn_module_update">更新模块（%1$s）</string>
+    <string name="status_module_installing">正在安装模块 %1$s…</string>
+    <string name="status_module_updating">正在将模块更新至 %1$s…</string>
+    <string name="msg_module_installed">已安装模块 %1$s</string>
+    <string name="msg_module_updated">已将模块更新至 %1$s</string>
+    <string name="msg_module_install_failed">模块安装失败（%1$s）</string>
+    <string name="msg_module_update_failed">模块更新失败（%1$s）</string>
+
+    <string name="label_module">模块</string>
+    <string name="label_mem_avail">可用内存 (MemAvailable)</string>
+    <string name="label_zram">ZRAM（算法 / 压缩比 / 物理占用）</string>
+    <string name="label_slab">Slab / PageTables / THP</string>
+    <string name="label_vm">VM（swappiness / vfs / page-cluster）</string>
+    <string name="label_cached_trace">缓存上限 / 后台 Perfetto</string>
+    <string name="cached_empty_trace">%1$s (empty %2$s) / %3$s</string>
+    <string name="cached_trace">%1$s / %2$s</string>
+    <string name="value_unknown">—</string>
+    <string name="value_not_installed">未安装</string>
+    <string name="value_disabled">已禁用</string>
+    <string name="value_active_suffix">运行中</string>
+    <string name="trace_stopped">已停止</string>
+    <string name="trace_running">运行中</string>
+
+    <string name="section_zram_title">ZRAM 压缩算法</string>
+    <string name="section_zram_desc">可兼顾压缩比与解压速度（应用切换响应）。在支持三星 VLU 的设备上，请开启下方“纯内存 ZRAM 模式”以在保留 QPaCE 硬件压缩的同时安全实时切换。</string>
+    <string name="zram_lz4">lz4（高速 · 推荐）</string>
+    <string name="zram_zstd">zstd（高压缩）</string>
+    <string name="zram_lzo_rle">lzo-rle（默认）</string>
+    <string name="zram_lzo">lzo</string>
+    <string name="zram_keep">保持默认</string>
+
+    <string name="section_vm_title">VM 与缓存进程调优</string>
+    <string name="section_vm_desc">调整 ZRAM 交换倾向与 F2FS Slab 回收。默认状态下由 One UI 自动管理缓存上限；若手动上限导致空进程配额低于 8，模块会自动恢复默认行为。</string>
+    <string name="label_swappiness">vm.swappiness（推荐: 60）</string>
+    <string name="label_vfs_pressure">vm.vfs_cache_pressure（推荐: 150）</string>
+    <string name="label_max_cached">缓存进程上限（推荐默认自动调整）</string>
+    <string name="cached_stock">默认（推荐）</string>
+
+    <string name="section_toggles_title">单项优化开关</string>
+    <string name="section_toggles_desc">均为不削减功能的内核安全项。切换后立即生效，并在重启后保持。</string>
+    <string name="feat_thp_title">将 THP 限制为 madvise</string>
+    <string name="feat_thp_desc">防止透明大页（Transparent Huge Pages）在后台进程中造成 2 MB 级内部碎片化（AnonHugePages 膨胀）。</string>
+    <string name="feat_page_cluster_title">vm.page-cluster = 0（关闭预读）</string>
+    <string name="feat_page_cluster_desc">禁用从 ZRAM 读取时的无效相邻页预读，降低换入延迟与额外内存开销。</string>
+    <string name="feat_no_trace_title">停止常驻 Perfetto / atrace</string>
+    <string name="feat_no_trace_desc">停止后台错误报告常驻追踪（约 70 MB traced 环形缓冲及逐帧记录开销）。</string>
+    <string name="feat_ram_only_zram_title">纯内存 ZRAM 模式（关闭 VLU 以实时切换）</string>
+    <string name="feat_ram_only_zram_desc">默认关闭。开启后会停用 RAM Plus 的 NAND 写回（VLU），在保持 QPaCE 硬件压缩的同时支持实时切换 ZRAM 算法。</string>
+
+    <string name="section_log_title">最近应用日志</string>
+    <string name="log_empty">尚无应用日志。</string>
+
+    <string name="btn_reapply">立即重新应用</string>
+    <string name="btn_drop_slab">回收 Slab</string>
+    <string name="btn_restore">卸载前恢复缓存上限与追踪设置</string>
+    <string name="footer_safety_note">卸载模块前，请先使用日志下方的按钮恢复持久化设置。</string>
+    <string name="msg_restoring">正在恢复持久化设置…</string>
+    <string name="msg_restored">已确认清除缓存上限覆写并恢复下次开机追踪设置。现在可以卸载模块并重启。</string>
+    <string name="msg_restore_failed">未能确认恢复结果。请在卸载前查看日志并重试。</string>
+    <string name="msg_module_apply_failed">模块已安装，但未能应用设置。%1$s</string>
+
+    <string name="msg_applying">正在应用设置…</string>
+    <string name="msg_zram_applied">已切换 ZRAM 并确认正常启用。</string>
+    <string name="msg_zram_unchanged">ZRAM 设置保持不变。</string>
+    <string name="msg_zram_deferred">ZRAM 切换已延期。请在日志中查看可用内存和 VLU 状态。</string>
+    <string name="msg_zram_unsupported">此设备不支持所选的 ZRAM 配置。</string>
+    <string name="msg_zram_failed">ZRAM 切换失败。请在日志中查看恢复结果。</string>
+    <string name="msg_zram_unknown">未能确认 ZRAM 应用结果。</string>
+    <string name="msg_apply_timeout">应用请求超时。请稍等片刻后刷新状态。</string>
+    <string name="msg_cache_failed">未能验证缓存进程上限是否生效。</string>
+    <string name="msg_cached_reverted">由于空进程上限低于 8，已将缓存上限恢复为默认。</string>
+    <string name="msg_apply_failed">应用失败：%1$s</string>
+    <string name="msg_dropping_slab">正在回收多余的 Slab（dentry/inode）缓存…</string>
+    <string name="msg_slab_freed">已释放 %1$d MB Slab（当前 Slab：%2$d MB）</string>
+    <string name="msg_slab_no_change">没有可回收的多余 Slab（当前 Slab：%1$d MB）</string>
+</resources>

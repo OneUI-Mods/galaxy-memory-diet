@@ -52,8 +52,8 @@ android {
         applicationId = "net.ryuya_dev.galaxymemorydiet"
         minSdk = 37
         targetSdk = 37
-        versionCode = 111
-        versionName = "1.0.11"
+        versionCode = 112
+        versionName = "1.0.12"
         require(versionCode == bundledModuleVersionCode && "v$versionName" == bundledModuleVersion) {
             "アプリと module.prop のバージョンが一致しません"
         }
@@ -65,7 +65,7 @@ android {
     sourceSets.getByName("main").assets.directories.add(moduleAssetsDir.path)
 
     androidResources {
-        localeFilters += listOf("ja", "en")
+        localeFilters += listOf("ja", "en", "ko", "zh-rCN")
     }
 
     dependenciesInfo {

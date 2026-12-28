@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Galaxy Memory Diet</string>
+    <string name="brand">KernelSU Memory Tuner</string>
+    <string name="headline">메모리 경량화 및 ZRAM 관리</string>
+    <string name="intro">기능 손실 없이 ZRAM 압축 방식(속도와 압축률 균형), 커널 VM, THP, 캐시 프로세스 상한, 상시 추적을 안전하게 조정합니다.</string>
+
+    <string name="status_label">현재 상태</string>
+    <string name="btn_refresh">새로고침</string>
+    <string name="status_loading_title">불러오는 중…</string>
+    <string name="status_loading_msg">Root 권한으로 모듈과 커널 메모리 상태를 읽는 중입니다</string>
+    <string name="status_no_root_title">Root 권한 필요</string>
+    <string name="status_no_root_msg">KernelSU, APatch 또는 Magisk 관리 앱에서 이 앱에 Root 권한을 허용하세요.</string>
+    <string name="status_timeout_title">Root 요청 시간 초과</string>
+    <string name="status_read_failed_title">기기 상태를 가져오지 못했습니다</string>
+    <string name="status_stale_msg">마지막으로 확인된 값을 표시하고 있습니다. 새로고침을 눌러 다시 시도하세요.</string>
+    <string name="status_retry_msg">새로고침을 눌러 다시 시도하세요.</string>
+    <string name="status_removing_title">모듈 제거 예약됨</string>
+    <string name="status_removing_msg">제거가 예약된 동안에는 업데이트와 설정 적용이 중단됩니다. 먼저 설정을 복원하려면 루트 관리 앱에서 제거 예약을 취소하세요.</string>
+    <string name="status_update_title">모듈 업데이트 필요</string>
+    <string name="status_update_msg">적용 결과를 검증할 수 있는 버전으로 모듈을 업데이트하세요.</string>
+    <string name="status_no_module_title">모듈 미설치</string>
+    <string name="status_no_module_msg">내장 모듈을 설치하면 설정이 즉시 반영됩니다.</string>
+    <string name="status_disabled_title">모듈 비활성화됨</string>
+    <string name="status_disabled_msg">루트 관리 앱에서 Galaxy Memory Diet를 활성화하세요.</string>
+    <string name="status_check_result">적용 결과를 확인하세요</string>
+    <string name="status_active_title">최적화 활성</string>
+    <string name="status_active_msg">부팅 시 설정이 적용됩니다. ZRAM 전환은 기기 상태에 따라 연기될 수 있습니다.</string>
+
+    <string name="btn_module_install">내장 모듈 설치(%1$s)</string>
+    <string name="btn_module_update">모듈 업데이트(%1$s)</string>
+    <string name="status_module_installing">모듈 %1$s 설치 중…</string>
+    <string name="status_module_updating">모듈을 %1$s(으)로 업데이트 중…</string>
+    <string name="msg_module_installed">모듈 %1$s을(를) 설치했습니다</string>
+    <string name="msg_module_updated">모듈을 %1$s(으)로 업데이트했습니다</string>
+    <string name="msg_module_install_failed">모듈 설치 실패(%1$s)</string>
+    <string name="msg_module_update_failed">모듈 업데이트 실패(%1$s)</string>
+
+    <string name="label_module">모듈</string>
+    <string name="label_mem_avail">사용 가능 메모리 (MemAvailable)</string>
+    <string name="label_zram">ZRAM(알고리즘 / 압축률 / 물리 사용량)</string>
+    <string name="label_slab">Slab / PageTables / THP</string>
+    <string name="label_vm">VM(swappiness / vfs / page-cluster)</string>
+    <string name="label_cached_trace">캐시 상한 / 상시 Perfetto</string>
+    <string name="cached_empty_trace">%1$s (empty %2$s) / %3$s</string>
+    <string name="cached_trace">%1$s / %2$s</string>
+    <string name="value_unknown">—</string>
+    <string name="value_not_installed">미설치</string>
+    <string name="value_disabled">비활성</string>
+    <string name="value_active_suffix">실행 중</string>
+    <string name="trace_stopped">중지됨</string>
+    <string name="trace_running">실행 중</string>
+
+    <string name="section_zram_title">ZRAM 압축 알고리즘</string>
+    <string name="section_zram_desc">압축률뿐만 아니라 압축 해제 속도(앱 전환 반응성)도 함께 고려해 선택할 수 있습니다. 삼성 VLU 탑재 기기에서 실시간으로 안전하게 전환하려면 아래 RAM 전용 ZRAM 모드를 켜세요(QPaCE 하드웨어 압축은 유지됩니다).</string>
+    <string name="zram_lz4">lz4(고속 · 권장)</string>
+    <string name="zram_zstd">zstd(고압축)</string>
+    <string name="zram_lzo_rle">lzo-rle(기본)</string>
+    <string name="zram_lzo">lzo</string>
+    <string name="zram_keep">변경 안 함</string>
+
+    <string name="section_vm_title">VM 및 캐시 프로세스 조정</string>
+    <string name="section_vm_desc">ZRAM 스왑과 F2FS Slab 회수를 조정합니다. 기본값에서는 One UI가 캐시 프로세스 상한을 자동 관리하며, 수동 설정 후 빈 프로세스 상한이 8 미만이 되면 기본값으로 되돌립니다.</string>
+    <string name="label_swappiness">vm.swappiness(권장: 60)</string>
+    <string name="label_vfs_pressure">vm.vfs_cache_pressure(권장: 150)</string>
+    <string name="label_max_cached">캐시 프로세스 상한(기본 자동 조정 권장)</string>
+    <string name="cached_stock">기본(권장)</string>
+
+    <string name="section_toggles_title">개별 최적화 토글</string>
+    <string name="section_toggles_desc">기능 손실 없이 동작하는 안전한 커널 항목입니다. 전환 시 즉시 반영되며 재부팅 후에도 유지됩니다.</string>
+    <string name="feat_thp_title">THP를 madvise로 제한</string>
+    <string name="feat_thp_desc">백그라운드 프로세스에서 Transparent Huge Pages로 인한 2 MB 단위 내부 단편화(AnonHugePages 비대화)를 방지합니다.</string>
+    <string name="feat_page_cluster_title">vm.page-cluster = 0(미리 읽기 비활성)</string>
+    <string name="feat_page_cluster_desc">ZRAM에서의 불필요한 인접 페이지 미리 읽기를 꺼 스왑 복귀 지연과 메모리 오버헤드를 줄입니다.</string>
+    <string name="feat_no_trace_title">상시 Perfetto / atrace 중지</string>
+    <string name="feat_no_trace_desc">백그라운드 버그리포트용 상시 추적(traced 약 70 MB 링 버퍼 및 프레임별 기록 부하)을 중지합니다.</string>
+    <string name="feat_ram_only_zram_title">RAM 전용 ZRAM 모드(VLU 비활성화)</string>
+    <string name="feat_ram_only_zram_desc">기본값은 꺼짐입니다. 켜면 RAM Plus의 NAND 쓰기(VLU)를 해제해 QPaCE 하드웨어 압축을 유지한 채 ZRAM 압축 방식을 실시간 전환할 수 있습니다.</string>
+
+    <string name="section_log_title">최근 적용 로그</string>
+    <string name="log_empty">아직 적용 로그가 없습니다.</string>
+
+    <string name="btn_reapply">지금 다시 적용</string>
+    <string name="btn_drop_slab">Slab 회수</string>
+    <string name="btn_restore">제거 전 캐시 상한 및 추적 복원</string>
+    <string name="footer_safety_note">모듈을 제거하기 전에 로그 아래 버튼으로 영구 설정을 복원하세요.</string>
+    <string name="msg_restoring">영구 설정을 복원하는 중…</string>
+    <string name="msg_restored">캐시 상한 재정의 해제와 다음 부팅 시 추적 활성화를 확인했습니다. 이제 모듈을 제거하고 재부팅하세요.</string>
+    <string name="msg_restore_failed">복원 결과를 확인하지 못했습니다. 제거 전 로그를 확인하고 다시 시도하세요.</string>
+    <string name="msg_module_apply_failed">모듈은 설치되었지만 설정을 적용하지 못했습니다. %1$s</string>
+
+    <string name="msg_applying">설정 적용 중…</string>
+    <string name="msg_zram_applied">ZRAM 전환 및 스왑 활성화를 확인했습니다.</string>
+    <string name="msg_zram_unchanged">ZRAM 설정이 변경되지 않았습니다.</string>
+    <string name="msg_zram_deferred">ZRAM 전환이 연기되었습니다. 로그에서 여유 메모리와 VLU 상태를 확인하세요.</string>
+    <string name="msg_zram_unsupported">이 기기에서는 선택한 ZRAM 구성을 사용할 수 없습니다.</string>
+    <string name="msg_zram_failed">ZRAM 전환에 실패했습니다. 로그에서 복구 결과를 확인하세요.</string>
+    <string name="msg_zram_unknown">ZRAM 적용 결과를 확인하지 못했습니다.</string>
+    <string name="msg_apply_timeout">적용 요청 시간이 초과되었습니다. 잠시 후 상태를 새로고침하세요.</string>
+    <string name="msg_cache_failed">캐시 프로세스 상한 반영을 확인하지 못했습니다.</string>
+    <string name="msg_cached_reverted">빈 프로세스 상한이 8 미만이어서 캐시 상한을 기본값으로 복원했습니다.</string>
+    <string name="msg_apply_failed">적용 실패: %1$s</string>
+    <string name="msg_dropping_slab">불필요한 Slab(dentry/inode) 캐시 회수 중…</string>
+    <string name="msg_slab_freed">Slab %1$d MB를 회수했습니다(현재 Slab: %2$d MB)</string>
+    <string name="msg_slab_no_change">회수할 여유 Slab이 없습니다(현재 Slab: %1$d MB)</string>
+</resources>
