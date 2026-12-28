@@ -1,18 +1,18 @@
 # Galaxy Memory Diet
 
-[日本語](README.md) · [English](README.en.md)
+[日本語](README.md) · **English** · [한국어](docs/README.ko.md) · [简体中文](docs/README.zh-CN.md) · [繁體中文](docs/README.zh-TW.md) · [Русский](docs/README.ru.md) · [Português (Brasil)](docs/README.pt-BR.md) · [Bahasa Indonesia](docs/README.id.md) · [Türkçe](docs/README.tr.md) · [Español](docs/README.es.md)
 
-Galaxy Memory Diet pairs a module with a Material 3 manager app to **reduce RAM usage and keep swap responsive without disabling features** on Samsung Galaxy devices running One UI (Android 17 / API 37 or later). It supports KernelSU / APatch / Magisk.
+Galaxy Memory Diet pairs a module with a Material 3 manager app to **reduce RAM usage and keep swap responsive without disabling features** on Samsung Galaxy devices running One UI (Android 17 / API 37 or later). It supports KernelSU, APatch, and Magisk.
 
 ## Installation and updates
 
 Install or update the stable release through [OneUI Mods Manager](https://github.com/OneUI-Mods/OneUIModsManager) or [GitHub Releases](https://github.com/OneUI-Mods/galaxy-memory-diet/releases/latest).
 
-The v1.0.11 manager APK includes the matching module ZIP. Install the APK, grant root access, then tap **Install bundled module** on the status card. The app automatically detects the KernelSU (`ksud`), APatch (`apd`), or Magisk (`magisk`) installer, installs the module, and applies your settings immediately without waiting for a reboot.
+The manager APK includes the matching module ZIP. Install the APK, grant root access, then tap **Install bundled module** on the status card. The app automatically detects the KernelSU (`ksud`), APatch (`apd`), or Magisk (`magisk`) installer, installs the module, and applies your settings immediately without waiting for a reboot.
 
 At launch, the app automatically updates an enabled module if it is older than the bundled version. Updates and manual changes pause while removal is pending. If an update fails, tap **Update module** to retry. Changing or restoring settings requires module v1.0.11 or later so the app can verify the result. If installation succeeds but applying settings fails, check the log and tap **Reapply Now**.
 
-You normally won’t need to reboot or install a separate ZIP. If you prefer a manual installation, the standalone `dist/galaxy-memory-diet-<version>.zip` is for installation through a root manager only. Recovery installation is unsupported.
+You normally won’t need to reboot or install a separate ZIP. If you prefer manual installation, the standalone `dist/galaxy-memory-diet-<version>.zip` is for installation through a root manager only. Recovery installation is unsupported.
 
 ## Before removing the module
 
@@ -49,17 +49,25 @@ During early boot, `uninstall.sh` only removes the configuration file and migrat
 - **Full-screen licenses**
   - A single list shows the names and licenses of the app and its open-source libraries. Open an entry to check the library ID or copy the full license text.
 
+## Supported languages
+
+The manager app UI supports 10 languages:
+
+- 日本語 / English / 한국어 / 简体中文 / 繁體中文 / Русский / Português (Brasil) / Bahasa Indonesia / Türkçe / Español
+
+You can choose a language per app using Android 13+ system settings (**Settings → Apps → Galaxy Memory Diet → Language**).
+
 ## Structure & Compatibility
 
-- **Compatibility** — Samsung Galaxy / One UI (Android 17 / API 37 or later) with KernelSU / APatch / Magisk
+- **Compatibility** — Samsung Galaxy / One UI (Android 17 / API 37 or later, `minSdk 37` / `targetSdk 37`) with KernelSU, APatch, or Magisk
 - `module/` — Module shared by all three platforms (`module.prop`, `customize.sh`, `common.sh`, `zram.sh`, `post-fs-data.sh`, `service.sh`, `action.sh`, `apply.sh`, `uninstall.sh`)
 - `app/` — Material 3 manager app written in Kotlin (`net.ryuya_dev.galaxymemorydiet`)
-  - The release build keeps the APK small with R8 code shrinking, resource shrinking, and locale resources limited to Japanese and English.
+  - The release build keeps the APK small with R8 code shrinking, resource shrinking, and locale resources limited to the 10 supported languages.
 - `scripts/build-zip.py` — Requires a release APK and its `output-metadata.json`. It checks the version name and code and compares the bundled and standalone ZIPs byte for byte before writing the APK, ZIP, and checksums to `dist/`.
 
 ## Build
 
-Make sure `python3` is on your PATH. The APK build uses it to generate the bundled ZIP.
+Requires Android SDK 37.2, Build Tools 37.0.0, JDK 17 or later, and `python3` on your `PATH` (used to generate the bundled ZIP during the APK build).
 
 ```bash
 ./gradlew testDebugUnitTest lintDebug assembleRelease --no-daemon
@@ -71,3 +79,7 @@ python3 scripts/build-zip.py
 - `dist/galaxy-memory-diet-<version>.zip` (optional manual installation via the KernelSU, APatch, or Magisk manager)
 - `dist/galaxy-memory-diet-<version>-release.apk` (manager app with the bundled module ZIP)
 - `dist/SHA256SUMS.txt`
+
+## License and links
+
+[MIT License](LICENSE) · [OneUI Mods](https://github.com/OneUI-Mods) · [OneUI Mods Manager](https://github.com/OneUI-Mods/OneUIModsManager) · [Issues](https://github.com/OneUI-Mods/galaxy-memory-diet/issues)

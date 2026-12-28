@@ -1,6 +1,6 @@
 # Galaxy Memory Diet
 
-[日本語](README.md) · [English](README.en.md)
+**日本語** · [English](README.en.md) · [한국어](docs/README.ko.md) · [简体中文](docs/README.zh-CN.md) · [繁體中文](docs/README.zh-TW.md) · [Русский](docs/README.ru.md) · [Português (Brasil)](docs/README.pt-BR.md) · [Bahasa Indonesia](docs/README.id.md) · [Türkçe](docs/README.tr.md) · [Español](docs/README.es.md)
 
 Samsung Galaxy / One UI（Android 17 / API 37 以降）向けに、**機能を削らずに RAM 使用量を抑え、スワップの応答性を保つ**モジュールと Material 3 管理アプリです。KernelSU / APatch / Magisk に対応しています。
 
@@ -8,7 +8,7 @@ Samsung Galaxy / One UI（Android 17 / API 37 以降）向けに、**機能を�
 
 安定版は [OneUI Mods Manager](https://github.com/OneUI-Mods/OneUIModsManager) または [GitHub Releases](https://github.com/OneUI-Mods/galaxy-memory-diet/releases/latest) から導入・更新できます。
 
-管理アプリ v1.0.11 の APK には同じ版のモジュール ZIP が内蔵されています。APK をインストールして Root 権限を許可したら、ステータスカードの「**内蔵モジュールを導入**」をタップするだけです。アプリが KernelSU（`ksud`）・APatch（`apd`）・Magisk（`magisk`）のインストーラを自動検出してモジュールを導入し、再起動を待たずに設定を適用します。
+管理アプリの APK には同じ版のモジュール ZIP が内蔵されています。APK をインストールして Root 権限を許可したら、ステータスカードの「**内蔵モジュールを導入**」をタップするだけです。アプリが KernelSU（`ksud`）・APatch（`apd`）・Magisk（`magisk`）のインストーラを自動検出してモジュールを導入し、再起動を待たずに設定を適用します。
 
 アプリ起動時に、有効なモジュールが内蔵版より古ければ自動更新します。削除予約中は更新と手動適用を停止します。更新に失敗した場合は「**モジュールを更新**」で再試行できます。設定の変更や復元には適用結果を返せる v1.0.11 以降のモジュールが必要です。導入後に設定の適用だけが失敗した場合は、ログを確認して「**今すぐ再適用**」を使ってください。
 
@@ -35,7 +35,7 @@ Samsung Galaxy / One UI（Android 17 / API 37 以降）向けに、**機能を�
   - `vm.vfs_cache_pressure`（推奨: `150`）
   - `vm.page-cluster = 0`（ZRAM の無駄な隣接ページ先読みを無効化）
 - **THP（Transparent Huge Pages）の `madvise` 限定**
-  - `AnonHugePages` の 2MB 単位の内部断片化を抑制します。
+  - `AnonHugePages` の 2 MB 単位の内部断片化を抑制します。
 - **背景キャッシュプロセス上限の調整**
   - 既定は「標準（推奨）」（`max_cached_processes=0`）です。上書きを解除し、One UI に自動調整を任せます。手動では `64`・`96`・`128`・`256` を選べます。
   - 旧版からの初回更新時に、保存値が旧既定値の `48` なら `0` に移行します。以降の更新では手動設定を維持します。
@@ -49,17 +49,25 @@ Samsung Galaxy / One UI（Android 17 / API 37 以降）向けに、**機能を�
 - **フルスクリーンのライセンス画面**
   - アプリ本体とオープンソースライブラリの名前・ライセンスをまとめて一覧表示します。詳細画面ではライブラリの ID を確認でき、ライセンス本文をコピーできます。
 
+## 対応言語
+
+管理アプリの UI は以下の 10 言語に対応しています。
+
+- 日本語 / English / 한국어 / 简体中文 / 繁體中文 / Русский / Português (Brasil) / Bahasa Indonesia / Türkçe / Español
+
+Android 13 以降の OS「アプリの言語」設定（**設定 → アプリ → Galaxy Memory Diet → 言語**）からアプリ単位で言語を切り替えられます。
+
 ## 構成・対応環境
 
-- **対応環境** — Samsung Galaxy / One UI（Android 17 / API 37 以降）で KernelSU / APatch / Magisk のいずれかを使用
+- **対応環境** — Samsung Galaxy / One UI（Android 17 / API 37 以降、`minSdk 37` / `targetSdk 37`）で KernelSU / APatch / Magisk のいずれかを使用
 - `module/` — 3 環境共通のモジュール本体（`module.prop`, `customize.sh`, `common.sh`, `zram.sh`, `post-fs-data.sh`, `service.sh`, `action.sh`, `apply.sh`, `uninstall.sh`）
 - `app/` — Kotlin 製の Material 3 管理アプリ（`net.ryuya_dev.galaxymemorydiet`）
-  - リリース APK は R8 によるコード圧縮とリソース縮小に加え、提供ロケールを日本語・英語に絞って軽量化しています。
+  - リリース APK は R8 によるコード圧縮とリソース縮小に加え、提供ロケールを対応する 10 言語に絞って軽量化しています。
 - `scripts/build-zip.py` — リリース APK とその `output-metadata.json` が必要です。バージョン名・コードと内蔵 ZIP のバイト一致を検査し、合格した場合に APK・ZIP・チェックサムを `dist/` に配置します。
 
 ## ビルド
 
-APK のビルド時にも内蔵 ZIP を生成するため、`python3` を PATH に追加してください。
+Android SDK 37.2、Build Tools 37.0.0、JDK 17 以上と `python3`（APK ビルド時の内蔵 ZIP 生成用）が必要です。
 
 ```bash
 ./gradlew testDebugUnitTest lintDebug assembleRelease --no-daemon
@@ -71,3 +79,7 @@ python3 scripts/build-zip.py
 - `dist/galaxy-memory-diet-<version>.zip`（KernelSU / APatch / Magisk の各マネージャーから手動導入する場合）
 - `dist/galaxy-memory-diet-<version>-release.apk`（モジュール ZIP 内蔵の管理アプリ）
 - `dist/SHA256SUMS.txt`
+
+## ライセンス・関連リンク
+
+[MIT License](LICENSE) · [OneUI Mods](https://github.com/OneUI-Mods) · [OneUI Mods Manager](https://github.com/OneUI-Mods/OneUIModsManager) · [Issues](https://github.com/OneUI-Mods/galaxy-memory-diet/issues)
