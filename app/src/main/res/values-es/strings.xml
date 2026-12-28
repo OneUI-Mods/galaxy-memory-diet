@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Galaxy Memory Diet</string>
+    <string name="brand">KernelSU Memory Tuner</string>
+    <string name="headline">Optimización de memoria y control de ZRAM</string>
+    <string name="intro">Reduce de forma segura el uso de RAM y la sobrecarga del kernel sin quitar funciones: ajusta la compresión ZRAM (velocidad/relación), parámetros de VM, THP, límite de procesos en caché y rastreo en segundo plano.</string>
+
+    <string name="status_label">Estado actual</string>
+    <string name="btn_refresh">Actualizar</string>
+    <string name="status_loading_title">Cargando…</string>
+    <string name="status_loading_msg">Leyendo el estado del módulo y la memoria del kernel mediante root</string>
+    <string name="status_no_root_title">Se requiere acceso root</string>
+    <string name="status_no_root_msg">Concede acceso root a esta aplicación en KernelSU, APatch o Magisk.</string>
+    <string name="status_timeout_title">La solicitud root agotó el tiempo</string>
+    <string name="status_read_failed_title">No se pudo leer el estado del dispositivo</string>
+    <string name="status_stale_msg">Mostrando los últimos valores obtenidos. Toca Actualizar para reintentar.</string>
+    <string name="status_retry_msg">Toca Actualizar para volver a intentarlo.</string>
+    <string name="status_removing_title">Eliminación del módulo pendiente</string>
+    <string name="status_removing_msg">Las actualizaciones y cambios están en pausa. Para restaurar ajustes antes, cancela la eliminación en tu gestor root.</string>
+    <string name="status_update_title">Actualización del módulo requerida</string>
+    <string name="status_update_msg">Actualiza el módulo para poder verificar los cambios aplicados.</string>
+    <string name="status_no_module_title">Módulo no instalado</string>
+    <string name="status_no_module_msg">Instala el módulo integrado para aplicar tus ajustes de inmediato.</string>
+    <string name="status_disabled_title">Módulo desactivado</string>
+    <string name="status_disabled_msg">Activa Galaxy Memory Diet en tu gestor root.</string>
+    <string name="status_check_result">Revisa el resultado</string>
+    <string name="status_active_title">Optimización activa</string>
+    <string name="status_active_msg">Los ajustes se aplican al iniciar. El cambio de ZRAM puede posponerse según el estado del dispositivo.</string>
+
+    <string name="btn_module_install">Instalar módulo integrado (%1$s)</string>
+    <string name="btn_module_update">Actualizar módulo (%1$s)</string>
+    <string name="status_module_installing">Instalando módulo %1$s…</string>
+    <string name="status_module_updating">Actualizando módulo a %1$s…</string>
+    <string name="msg_module_installed">Módulo %1$s instalado</string>
+    <string name="msg_module_updated">Módulo actualizado a %1$s</string>
+    <string name="msg_module_install_failed">Error al instalar el módulo (%1$s)</string>
+    <string name="msg_module_update_failed">Error al actualizar el módulo (%1$s)</string>
+
+    <string name="label_module">Módulo</string>
+    <string name="label_mem_avail">RAM disponible (MemAvailable)</string>
+    <string name="label_zram">ZRAM (Algoritmo / Relación / Físico)</string>
+    <string name="label_slab">Slab / PageTables / THP</string>
+    <string name="label_vm">VM (swappiness / vfs / page-cluster)</string>
+    <string name="label_cached_trace">Límite en caché / Perfetto en 2.º plano</string>
+    <string name="cached_empty_trace">%1$s (empty %2$s) / %3$s</string>
+    <string name="cached_trace">%1$s / %2$s</string>
+    <string name="value_unknown">—</string>
+    <string name="value_not_installed">No instalado</string>
+    <string name="value_disabled">Desactivado</string>
+    <string name="value_active_suffix">Activo</string>
+    <string name="trace_stopped">Detenido</string>
+    <string name="trace_running">En ejecución</string>
+
+    <string name="section_zram_title">Algoritmo de compresión ZRAM</string>
+    <string name="section_zram_desc">Equilibra la velocidad de descompresión (respuesta al cambiar de app) y la relación de compresión. En dispositivos con Samsung VLU, activa «Modo ZRAM solo en RAM» abajo para cambiar en vivo manteniendo la compresión por hardware QPaCE.</string>
+    <string name="zram_lz4">lz4 (Rápido · Recomendado)</string>
+    <string name="zram_zstd">zstd (Alta compresión)</string>
+    <string name="zram_lzo_rle">lzo-rle (Estándar)</string>
+    <string name="zram_lzo">lzo</string>
+    <string name="zram_keep">Mantener original</string>
+
+    <string name="section_vm_title">Ajuste de VM y procesos en caché</string>
+    <string name="section_vm_desc">Ajusta el intercambio ZRAM y la recuperación de Slab en F2FS. De forma predeterminada, One UI gestiona el límite de caché. Si un límite manual deja menos de 8 procesos vacíos, el módulo restaura el valor original.</string>
+    <string name="label_swappiness">vm.swappiness (Recomendado: 60)</string>
+    <string name="label_vfs_pressure">vm.vfs_cache_pressure (Recomendado: 150)</string>
+    <string name="label_max_cached">Límite de procesos en caché (Automático recomendado)</string>
+    <string name="cached_stock">Original (Recomendado)</string>
+
+    <string name="section_toggles_title">Optimizaciones individuales</string>
+    <string name="section_toggles_desc">Ajustes seguros del kernel sin perder funciones. Se aplican al instante y se mantienen tras reiniciar.</string>
+    <string name="feat_thp_title">Restringir THP a madvise</string>
+    <string name="feat_thp_desc">Evita la fragmentación de 2 MB de Transparent Huge Pages (crecimiento de AnonHugePages) en procesos en segundo plano.</string>
+    <string name="feat_page_cluster_title">vm.page-cluster = 0 (sin lectura anticipada)</string>
+    <string name="feat_page_cluster_desc">Desactiva la lectura anticipada de intercambio para reducir la latencia de ZRAM y el consumo extra de memoria.</string>
+    <string name="feat_no_trace_title">Detener Perfetto / atrace continuo</string>
+    <string name="feat_no_trace_desc">Detiene el rastreo continuo de informes de errores en segundo plano (~70 MB del búfer traced + carga por fotograma).</string>
+    <string name="feat_ram_only_zram_title">Modo ZRAM solo en RAM (desactivar VLU)</string>
+    <string name="feat_ram_only_zram_desc">Desactivado por defecto. Desvincula la escritura en NAND de Samsung VLU / RAM Plus para cambiar el algoritmo ZRAM en vivo manteniendo la compresión por hardware QPaCE.</string>
+
+    <string name="section_log_title">Último registro de aplicación</string>
+    <string name="log_empty">Aún no hay registros de aplicación.</string>
+
+    <string name="btn_reapply">Reaplicar ahora</string>
+    <string name="btn_drop_slab">Liberar Slab</string>
+    <string name="btn_restore">Restaurar caché y rastreo antes de eliminar</string>
+    <string name="footer_safety_note">Antes de eliminar el módulo, restaura los ajustes persistentes con el botón debajo del registro.</string>
+    <string name="msg_restoring">Restaurando ajustes persistentes…</string>
+    <string name="msg_restored">Se confirmó la eliminación del límite de caché y la reactivación del rastreo para el próximo inicio. Elimina el módulo y reinicia.</string>
+    <string name="msg_restore_failed">No se pudo verificar la restauración. Revisa el registro y reintenta antes de eliminar.</string>
+    <string name="msg_module_apply_failed">El módulo se instaló, pero no se pudieron aplicar los ajustes. %1$s</string>
+
+    <string name="msg_applying">Aplicando ajustes…</string>
+    <string name="msg_zram_applied">ZRAM cambiado e intercambio activo.</string>
+    <string name="msg_zram_unchanged">Los ajustes de ZRAM no han cambiado.</string>
+    <string name="msg_zram_deferred">Cambio de ZRAM pospuesto. Comprueba la memoria libre y el estado de VLU en el registro.</string>
+    <string name="msg_zram_unsupported">La configuración de ZRAM seleccionada no está disponible en este dispositivo.</string>
+    <string name="msg_zram_failed">Error al cambiar ZRAM. Revisa el resultado de la recuperación en el registro.</string>
+    <string name="msg_zram_unknown">No se pudo confirmar el resultado de ZRAM.</string>
+    <string name="msg_apply_timeout">La solicitud agotó el tiempo. Espera un momento y actualiza el estado.</string>
+    <string name="msg_cache_failed">No se pudo verificar el límite de procesos en caché.</string>
+    <string name="msg_cached_reverted">Se restauró el límite original porque el tope de procesos vacíos quedó por debajo de 8.</string>
+    <string name="msg_apply_failed">Error al aplicar: %1$s</string>
+    <string name="msg_dropping_slab">Recuperando cachés Slab innecesarios (dentry/inode)…</string>
+    <string name="msg_slab_freed">Se liberaron %1$d MB de Slab (Slab actual: %2$d MB)</string>
+    <string name="msg_slab_no_change">No había exceso de Slab para liberar (Slab actual: %1$d MB)</string>
+</resources>

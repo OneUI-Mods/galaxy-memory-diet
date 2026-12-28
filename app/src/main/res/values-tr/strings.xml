@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Galaxy Memory Diet</string>
+    <string name="brand">KernelSU Memory Tuner</string>
+    <string name="headline">Bellek İyileştirme ve ZRAM Kontrolü</string>
+    <string name="intro">Özelliklerden ödün vermeden RAM ve çekirdek yükünü güvenle azaltır: ZRAM sıkıştırma hızı/oranı, VM parametreleri, THP, önbellekli işlem sınırı ve arka plan izleme ayarlarını düzenler.</string>
+
+    <string name="status_label">Anlık Durum</string>
+    <string name="btn_refresh">Yenile</string>
+    <string name="status_loading_title">Yükleniyor…</string>
+    <string name="status_loading_msg">Modül ve çekirdek bellek durumu root üzerinden okunuyor</string>
+    <string name="status_no_root_title">Root Erişimi Gerekli</string>
+    <string name="status_no_root_msg">KernelSU, APatch veya Magisk uygulamasından bu uygulamaya root izni verin.</string>
+    <string name="status_timeout_title">Root isteği zaman aşımına uğradı</string>
+    <string name="status_read_failed_title">Cihaz durumu okunamadı</string>
+    <string name="status_stale_msg">Son bilinen değerler gösteriliyor. Tekrar denemek için Yenile\'ye dokunun.</string>
+    <string name="status_retry_msg">Tekrar denemek için Yenile\'ye dokunun.</string>
+    <string name="status_removing_title">Modül kaldırma beklemede</string>
+    <string name="status_removing_msg">Güncellemeler ve değişiklikler duraklatıldı. Ayarları önce geri yüklemek için root yöneticisinden kaldırmayı iptal edin.</string>
+    <string name="status_update_title">Modül güncellemesi gerekli</string>
+    <string name="status_update_msg">Doğrulanmış ayar değişiklikleri için modülü güncelleyin.</string>
+    <string name="status_no_module_title">Modül Kurulu Değil</string>
+    <string name="status_no_module_msg">Ayarlarınızın hemen uygulanması için dahili modülü kurun.</string>
+    <string name="status_disabled_title">Modül Devre Dışı</string>
+    <string name="status_disabled_msg">Root yöneticinizde Galaxy Memory Diet\'i etkinleştirin.</string>
+    <string name="status_check_result">Sonucu kontrol edin</string>
+    <string name="status_active_title">Optimizasyon Etkin</string>
+    <string name="status_active_msg">Ayarlar açılışta uygulanır. ZRAM değişikliği cihaz durumuna göre ertelenebilir.</string>
+
+    <string name="btn_module_install">Dahili modülü kur (%1$s)</string>
+    <string name="btn_module_update">Modülü güncelle (%1$s)</string>
+    <string name="status_module_installing">Modül %1$s kuruluyor…</string>
+    <string name="status_module_updating">Modül %1$s sürümüne güncelleniyor…</string>
+    <string name="msg_module_installed">Modül %1$s kuruldu</string>
+    <string name="msg_module_updated">Modül %1$s sürümüne güncellendi</string>
+    <string name="msg_module_install_failed">Modül kurulumu başarısız (%1$s)</string>
+    <string name="msg_module_update_failed">Modül güncellemesi başarısız (%1$s)</string>
+
+    <string name="label_module">Modül</string>
+    <string name="label_mem_avail">Kullanılabilir RAM (MemAvailable)</string>
+    <string name="label_zram">ZRAM (Algoritma / Oran / Fiziksel)</string>
+    <string name="label_slab">Slab / PageTables / THP</string>
+    <string name="label_vm">VM (swappiness / vfs / page-cluster)</string>
+    <string name="label_cached_trace">Önbellek Sınırı / Arka Plan Perfetto</string>
+    <string name="cached_empty_trace">%1$s (empty %2$s) / %3$s</string>
+    <string name="cached_trace">%1$s / %2$s</string>
+    <string name="value_unknown">—</string>
+    <string name="value_not_installed">Kurulu değil</string>
+    <string name="value_disabled">Devre dışı</string>
+    <string name="value_active_suffix">Etkin</string>
+    <string name="trace_stopped">Durduruldu</string>
+    <string name="trace_running">Çalışıyor</string>
+
+    <string name="section_zram_title">ZRAM Sıkıştırma Algoritması</string>
+    <string name="section_zram_desc">Açma hızı (uygulama geçiş tepkisi) ile sıkıştırma oranı arasında denge kurun. Samsung VLU cihazlarda QPaCE donanım sıkıştırmasını koruyarak canlı geçiş yapmak için aşağıdaki «Yalnızca RAM ZRAM Modu»nu açın.</string>
+    <string name="zram_lz4">lz4 (Hızlı · Önerilen)</string>
+    <string name="zram_zstd">zstd (Yüksek Sıkıştırma)</string>
+    <string name="zram_lzo_rle">lzo-rle (Standart)</string>
+    <string name="zram_lzo">lzo</string>
+    <string name="zram_keep">Standart Kalsın</string>
+
+    <string name="section_vm_title">VM ve Önbellekli İşlem Ayarı</string>
+    <string name="section_vm_desc">ZRAM takasını ve F2FS Slab geri kazanımını ayarlar. Standart ayarda önbellek sınırını One UI yönetir. Elle belirlenen sınır 8\'den az boş işleme izin verirse modül standart davranışa döner.</string>
+    <string name="label_swappiness">vm.swappiness (Önerilen: 60)</string>
+    <string name="label_vfs_pressure">vm.vfs_cache_pressure (Önerilen: 150)</string>
+    <string name="label_max_cached">Önbellekli işlem sınırı (Standart/Otomatik önerilir)</string>
+    <string name="cached_stock">Standart (Önerilen)</string>
+
+    <string name="section_toggles_title">Bireysel Optimizasyonlar</string>
+    <string name="section_toggles_desc">Özellik kaybı olmayan güvenli çekirdek anahtarları. Anında uygulanır ve yeniden başlatmalarda korunur.</string>
+    <string name="feat_thp_title">THP\'yi madvise ile sınırla</string>
+    <string name="feat_thp_desc">Arka plan işlemlerinde Transparent Huge Pages kaynaklı 2 MB iç parçalanmayı (AnonHugePages şişmesini) önler.</string>
+    <string name="feat_page_cluster_title">vm.page-cluster = 0 (ön okuma kapalı)</string>
+    <string name="feat_page_cluster_desc">Daha düşük ZRAM dönüş gecikmesi ve daha az bellek kullanımı için takas ön okumasını kapatır.</string>
+    <string name="feat_no_trace_title">Sürekli Perfetto / atrace\'i durdur</string>
+    <string name="feat_no_trace_desc">Arka plandaki hata raporu izlemesini (~70 MB traced tamponu + kare başına kayıt yükü) durdurur.</string>
+    <string name="feat_ram_only_zram_title">Yalnızca RAM ZRAM Modu (VLU Devre Dışı)</string>
+    <string name="feat_ram_only_zram_desc">Varsayılan olarak kapalıdır. QPaCE donanım sıkıştırmasını koruyarak ZRAM algoritmasını canlı değiştirmek için Samsung VLU / RAM Plus NAND yazımını devre dışı bırakır.</string>
+
+    <string name="section_log_title">Son Uygulama Günlüğü</string>
+    <string name="log_empty">Henüz uygulama günlüğü yok.</string>
+
+    <string name="btn_reapply">Şimdi Yeniden Uygula</string>
+    <string name="btn_drop_slab">Slab Temizle</string>
+    <string name="btn_restore">Kaldırmadan önce önbellek ve izlemeyi geri yükle</string>
+    <string name="footer_safety_note">Modülü kaldırmadan önce günlüğün altındaki düğmeyle kalıcı ayarları geri yükleyin.</string>
+    <string name="msg_restoring">Kalıcı ayarlar geri yükleniyor…</string>
+    <string name="msg_restored">Önbellek sınırının kaldırıldığı ve bir sonraki açılış için izlemenin etkinleştirildiği doğrulandı. Modülü kaldırıp yeniden başlatın.</string>
+    <string name="msg_restore_failed">Geri yükleme doğrulanamadı. Kaldırmadan önce günlüğü kontrol edip tekrar deneyin.</string>
+    <string name="msg_module_apply_failed">Modül kuruldu ancak ayarlar uygulanamadı. %1$s</string>
+
+    <string name="msg_applying">Ayarlar uygulanıyor…</string>
+    <string name="msg_zram_applied">ZRAM değiştirildi ve takas etkin.</string>
+    <string name="msg_zram_unchanged">ZRAM ayarları değiştirilmedi.</string>
+    <string name="msg_zram_deferred">ZRAM değişikliği ertelendi. Günlükten boş belleği ve VLU durumunu kontrol edin.</string>
+    <string name="msg_zram_unsupported">Seçilen ZRAM yapılandırması bu cihazda kullanılamıyor.</string>
+    <string name="msg_zram_failed">ZRAM değişikliği başarısız oldu. Kurtarma sonucunu günlükten kontrol edin.</string>
+    <string name="msg_zram_unknown">ZRAM uygulama sonucu doğrulanamadı.</string>
+    <string name="msg_apply_timeout">İstek zaman aşımına uğradı. Kısa bir süre bekleyip durumu yenileyin.</string>
+    <string name="msg_cache_failed">Önbellekli işlem sınırı doğrulanamadı.</string>
+    <string name="msg_cached_reverted">Boş işlem sınırı 8\'in altına düştüğü için standart sınır geri yüklendi.</string>
+    <string name="msg_apply_failed">Uygulama başarısız: %1$s</string>
+    <string name="msg_dropping_slab">Gereksiz Slab önbellekleri (dentry/inode) geri kazanılıyor…</string>
+    <string name="msg_slab_freed">%1$d MB Slab serbest bırakıldı (Mevcut Slab: %2$d MB)</string>
+    <string name="msg_slab_no_change">Geri kazanılacak fazla Slab yok (Mevcut Slab: %1$d MB)</string>
+</resources>

@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Galaxy Memory Diet</string>
+    <string name="brand">KernelSU Memory Tuner</string>
+    <string name="headline">記憶體輕量化與 ZRAM 管理</string>
+    <string name="intro">在不削減功能的前提下，安全調整 ZRAM 壓縮方式（平衡速度與壓縮率）、核心 VM 參數、THP、快取程序上限與背景常駐追蹤。</string>
+
+    <string name="status_label">目前狀態</string>
+    <string name="btn_refresh">重新整理</string>
+    <string name="status_loading_title">載入中…</string>
+    <string name="status_loading_msg">正在透過 Root 讀取模組與核心記憶體狀態</string>
+    <string name="status_no_root_title">需要 Root 權限</string>
+    <string name="status_no_root_msg">請在 KernelSU、APatch 或 Magisk 管理應用程式中授予本應用程式 Root 權限。</string>
+    <string name="status_timeout_title">Root 通訊逾時</string>
+    <string name="status_read_failed_title">無法讀取裝置狀態</string>
+    <string name="status_stale_msg">目前顯示上次讀取的值，請點選「重新整理」重試。</string>
+    <string name="status_retry_msg">請點選「重新整理」重試。</string>
+    <string name="status_removing_title">模組已排程移除</string>
+    <string name="status_removing_msg">排程移除期間將暫停更新與設定變更。若需先還原設定，請在 Root 管理應用程式中取消移除。</string>
+    <string name="status_update_title">需要更新模組</string>
+    <string name="status_update_msg">請將模組更新至可驗證套用結果的版本。</string>
+    <string name="status_no_module_title">尚未安裝模組</string>
+    <string name="status_no_module_msg">安裝內建模組後即可立即套用設定。</string>
+    <string name="status_disabled_title">模組已停用</string>
+    <string name="status_disabled_msg">請在 Root 管理應用程式中啟用 Galaxy Memory Diet。</string>
+    <string name="status_check_result">請確認套用結果</string>
+    <string name="status_active_title">最佳化已啟用</string>
+    <string name="status_active_msg">開機時會自動套用設定。ZRAM 切換可能會視裝置狀態延後執行。</string>
+
+    <string name="btn_module_install">安裝內建模組（%1$s）</string>
+    <string name="btn_module_update">更新模組（%1$s）</string>
+    <string name="status_module_installing">正在安裝模組 %1$s…</string>
+    <string name="status_module_updating">正在將模組更新至 %1$s…</string>
+    <string name="msg_module_installed">已安裝模組 %1$s</string>
+    <string name="msg_module_updated">已將模組更新至 %1$s</string>
+    <string name="msg_module_install_failed">模組安裝失敗（%1$s）</string>
+    <string name="msg_module_update_failed">模組更新失敗（%1$s）</string>
+
+    <string name="label_module">模組</string>
+    <string name="label_mem_avail">可用記憶體（MemAvailable）</string>
+    <string name="label_zram">ZRAM（演算法 / 壓縮率 / 實體使用）</string>
+    <string name="label_slab">Slab / PageTables / THP</string>
+    <string name="label_vm">VM（swappiness / vfs / page-cluster）</string>
+    <string name="label_cached_trace">快取上限 / 背景 Perfetto</string>
+    <string name="cached_empty_trace">%1$s (empty %2$s) / %3$s</string>
+    <string name="cached_trace">%1$s / %2$s</string>
+    <string name="value_unknown">—</string>
+    <string name="value_not_installed">未安裝</string>
+    <string name="value_disabled">已停用</string>
+    <string name="value_active_suffix">運作中</string>
+    <string name="trace_stopped">已停止</string>
+    <string name="trace_running">執行中</string>
+
+    <string name="section_zram_title">ZRAM 壓縮演算法</string>
+    <string name="section_zram_desc">可同時考量壓縮率與解壓縮速度（應用程式切換反應速度）。在搭載 Samsung VLU 的裝置上，請開啟下方「純 RAM ZRAM 模式」以在維持 QPaCE 硬體壓縮的前提下安全即時切換。</string>
+    <string name="zram_lz4">lz4（高速 · 建議）</string>
+    <string name="zram_zstd">zstd（高壓縮率）</string>
+    <string name="zram_lzo_rle">lzo-rle（預設）</string>
+    <string name="zram_lzo">lzo</string>
+    <string name="zram_keep">維持預設</string>
+
+    <string name="section_vm_title">VM 與快取程序調整</string>
+    <string name="section_vm_desc">調整 ZRAM 交換與 F2FS Slab 回收。預設交由 One UI 自動管理快取上限；若手動設定導致空程序上限低於 8，模組會自動恢復為預設行為。</string>
+    <string name="label_swappiness">vm.swappiness（建議：60）</string>
+    <string name="label_vfs_pressure">vm.vfs_cache_pressure（建議：150）</string>
+    <string name="label_max_cached">快取程序上限（建議使用預設自動調整）</string>
+    <string name="cached_stock">預設（建議）</string>
+
+    <string name="section_toggles_title">個別最佳化開關</string>
+    <string name="section_toggles_desc">皆為不削減任何功能的安全核心選項，切換後即時生效並於重開機後保留。</string>
+    <string name="feat_thp_title">將 THP 限制為 madvise</string>
+    <string name="feat_thp_desc">防止 Transparent Huge Pages 在背景程序中造成 2 MB 單位的內部碎片化（AnonHugePages 膨脹）。</string>
+    <string name="feat_page_cluster_title">vm.page-cluster = 0（停用預讀）</string>
+    <string name="feat_page_cluster_desc">停用 ZRAM 交換預讀，降低換入延遲並減少不必要的記憶體耗用。</string>
+    <string name="feat_no_trace_title">停止常駐 Perfetto / atrace</string>
+    <string name="feat_no_trace_desc">停止背景錯誤回報用的常駐追蹤（traced 約 70 MB 緩衝區＋每幀記錄負擔）。</string>
+    <string name="feat_ram_only_zram_title">純 RAM ZRAM 模式（關閉 VLU 以即時切換）</string>
+    <string name="feat_ram_only_zram_desc">預設關閉。開啟後會停用 Samsung VLU / RAM Plus 的 NAND 回寫，在保留 QPaCE 硬體壓縮的同時即時切換 ZRAM 壓縮演算法。</string>
+
+    <string name="section_log_title">最近一次套用記錄</string>
+    <string name="log_empty">尚無套用記錄。</string>
+
+    <string name="btn_reapply">立即重新套用</string>
+    <string name="btn_drop_slab">回收 Slab</string>
+    <string name="btn_restore">移除前還原快取上限與追蹤設定</string>
+    <string name="footer_safety_note">移除模組前，請先透過套用記錄下方的按鈕還原永久設定。</string>
+    <string name="msg_restoring">正在還原永久設定…</string>
+    <string name="msg_restored">已確認解除快取上限覆寫並於下次開機恢復追蹤功能。請移除模組並重新啟動裝置。</string>
+    <string name="msg_restore_failed">無法驗證還原狀態。移除前請檢查記錄並重試。</string>
+    <string name="msg_module_apply_failed">模組已安裝，但套用設定失敗。%1$s</string>
+
+    <string name="msg_applying">正在套用設定…</string>
+    <string name="msg_zram_applied">已切換 ZRAM 並確認交換空間運作中。</string>
+    <string name="msg_zram_unchanged">ZRAM 設定維持不變。</string>
+    <string name="msg_zram_deferred">已延後 ZRAM 切換。請在記錄中確認可用記憶體與 VLU 狀態。</string>
+    <string name="msg_zram_unsupported">此裝置不支援所選的 ZRAM 組態。</string>
+    <string name="msg_zram_failed">ZRAM 切換失敗。請在記錄中確認復原結果。</string>
+    <string name="msg_zram_unknown">無法確認 ZRAM 套用結果。</string>
+    <string name="msg_apply_timeout">套用請求逾時。請稍候再重新整理狀態。</string>
+    <string name="msg_cache_failed">無法確認快取程序上限是否套用成功。</string>
+    <string name="msg_cached_reverted">由於空程序上限低於 8，已將快取上限恢復為預設值。</string>
+    <string name="msg_apply_failed">套用失敗：%1$s</string>
+    <string name="msg_dropping_slab">正在回收閒置 Slab（dentry/inode）快取…</string>
+    <string name="msg_slab_freed">已釋放 %1$d MB Slab（目前 Slab：%2$d MB）</string>
+    <string name="msg_slab_no_change">沒有可回收的額外 Slab（目前 Slab：%1$d MB）</string>
+</resources>

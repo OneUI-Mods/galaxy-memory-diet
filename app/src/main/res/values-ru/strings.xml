@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Galaxy Memory Diet</string>
+    <string name="brand">KernelSU Memory Tuner</string>
+    <string name="headline">Оптимизация ОЗУ и управление ZRAM</string>
+    <string name="intro">Безопасно снижает нагрузку на ОЗУ и ядро без отключения функций: настройка скорости и степени сжатия ZRAM, параметров VM, THP, лимита кэшированных процессов и фоновой трассировки.</string>
+
+    <string name="status_label">Текущее состояние</string>
+    <string name="btn_refresh">Обновить</string>
+    <string name="status_loading_title">Загрузка…</string>
+    <string name="status_loading_msg">Чтение состояния модуля и памяти ядра через root</string>
+    <string name="status_no_root_title">Требуется root-доступ</string>
+    <string name="status_no_root_msg">Предоставьте приложению root-доступ в KernelSU, APatch или Magisk.</string>
+    <string name="status_timeout_title">Время ожидания root-запроса истекло</string>
+    <string name="status_read_failed_title">Не удалось получить состояние устройства</string>
+    <string name="status_stale_msg">Показаны последние известные значения. Нажмите «Обновить» для повтора.</string>
+    <string name="status_retry_msg">Нажмите «Обновить» для повторной попытки.</string>
+    <string name="status_removing_title">Запланировано удаление модуля</string>
+    <string name="status_removing_msg">Обновления и изменения приостановлены. Чтобы сначала восстановить настройки, отмените удаление в менеджере root.</string>
+    <string name="status_update_title">Требуется обновление модуля</string>
+    <string name="status_update_msg">Обновите модуль, чтобы включить проверку применённых настроек.</string>
+    <string name="status_no_module_title">Модуль не установлен</string>
+    <string name="status_no_module_msg">Установите встроенный модуль, чтобы настройки применялись немедленно.</string>
+    <string name="status_disabled_title">Модуль отключён</string>
+    <string name="status_disabled_msg">Включите Galaxy Memory Diet в менеджере root.</string>
+    <string name="status_check_result">Проверьте результат применения</string>
+    <string name="status_active_title">Оптимизация активна</string>
+    <string name="status_active_msg">Настройки применяются при загрузке. Переключение ZRAM может откладываться в зависимости от состояния устройства.</string>
+
+    <string name="btn_module_install">Установить встроенный модуль (%1$s)</string>
+    <string name="btn_module_update">Обновить модуль (%1$s)</string>
+    <string name="status_module_installing">Установка модуля %1$s…</string>
+    <string name="status_module_updating">Обновление модуля до %1$s…</string>
+    <string name="msg_module_installed">Модуль %1$s установлен</string>
+    <string name="msg_module_updated">Модуль обновлён до %1$s</string>
+    <string name="msg_module_install_failed">Ошибка установки модуля (%1$s)</string>
+    <string name="msg_module_update_failed">Ошибка обновления модуля (%1$s)</string>
+
+    <string name="label_module">Модуль</string>
+    <string name="label_mem_avail">Доступное ОЗУ (MemAvailable)</string>
+    <string name="label_zram">ZRAM (алгоритм / сжатие / физ. объём)</string>
+    <string name="label_slab">Slab / PageTables / THP</string>
+    <string name="label_vm">VM (swappiness / vfs / page-cluster)</string>
+    <string name="label_cached_trace">Лимит кэша / фон. Perfetto</string>
+    <string name="cached_empty_trace">%1$s (empty %2$s) / %3$s</string>
+    <string name="cached_trace">%1$s / %2$s</string>
+    <string name="value_unknown">—</string>
+    <string name="value_not_installed">Не установлен</string>
+    <string name="value_disabled">Отключён</string>
+    <string name="value_active_suffix">Активен</string>
+    <string name="trace_stopped">Остановлен</string>
+    <string name="trace_running">Запущен</string>
+
+    <string name="section_zram_title">Алгоритм сжатия ZRAM</string>
+    <string name="section_zram_desc">Баланс между скоростью распаковки (отзывчивостью переключения приложений) и степенью сжатия. На устройствах с Samsung VLU включите ниже «Режим ZRAM только в ОЗУ», чтобы безопасно переключаться на лету с сохранением аппаратного сжатия QPaCE.</string>
+    <string name="zram_lz4">lz4 (быстрый · рекомендуется)</string>
+    <string name="zram_zstd">zstd (макс. сжатие)</string>
+    <string name="zram_lzo_rle">lzo-rle (стандартный)</string>
+    <string name="zram_lzo">lzo</string>
+    <string name="zram_keep">Оставить по умолчанию</string>
+
+    <string name="section_vm_title">Настройка VM и кэшированных процессов</string>
+    <string name="section_vm_desc">Настраивает подкачку ZRAM и очистку F2FS Slab. По умолчанию лимитом кэша управляет One UI. Если ручной лимит оставляет менее 8 пустых процессов, модуль вернёт стандартное значение.</string>
+    <string name="label_swappiness">vm.swappiness (рекомендуется: 60)</string>
+    <string name="label_vfs_pressure">vm.vfs_cache_pressure (рекомендуется: 150)</string>
+    <string name="label_max_cached">Лимит кэшированных процессов (рекомендуется авто)</string>
+    <string name="cached_stock">Стандарт (рекомендуется)</string>
+
+    <string name="section_toggles_title">Отдельные оптимизации</string>
+    <string name="section_toggles_desc">Безопасные параметры ядра без урезания функций. Применяются сразу и сохраняются после перезагрузки.</string>
+    <string name="feat_thp_title">Ограничить THP режимом madvise</string>
+    <string name="feat_thp_desc">Предотвращает фрагментацию Transparent Huge Pages по 2 МБ (разрастание AnonHugePages) в фоновых процессах.</string>
+    <string name="feat_page_cluster_title">vm.page-cluster = 0 (без упреждающего чтения)</string>
+    <string name="feat_page_cluster_desc">Отключает упреждающее чтение из ZRAM, снижая задержку подкачки и лишний расход ОЗУ.</string>
+    <string name="feat_no_trace_title">Остановить постоянный Perfetto / atrace</string>
+    <string name="feat_no_trace_desc">Отключает фоновую трассировку для отчётов об ошибках (около 70 МБ буфера traced и покадровая нагрузка).</string>
+    <string name="feat_ram_only_zram_title">Режим ZRAM только в ОЗУ (отключить VLU)</string>
+    <string name="feat_ram_only_zram_desc">По умолчанию выключено. Отключает выгрузку Samsung VLU / RAM Plus в NAND, позволяя переключать алгоритм ZRAM на лету с сохранением аппаратного сжатия QPaCE.</string>
+
+    <string name="section_log_title">Последний журнал применения</string>
+    <string name="log_empty">Журнал применения пока пуст.</string>
+
+    <string name="btn_reapply">Применить снова</string>
+    <string name="btn_drop_slab">Очистить Slab</string>
+    <string name="btn_restore">Восстановить кэш и трассировку перед удалением</string>
+    <string name="footer_safety_note">Перед удалением модуля восстановите постоянные настройки кнопкой под журналом.</string>
+    <string name="msg_restoring">Восстановление постоянных настроек…</string>
+    <string name="msg_restored">Подтверждено снятие лимита кэша и включение трассировки при следующей загрузке. Удалите модуль и перезагрузите устройство.</string>
+    <string name="msg_restore_failed">Не удалось подтвердить восстановление. Проверьте журнал и повторите попытку перед удалением.</string>
+    <string name="msg_module_apply_failed">Модуль установлен, но не удалось применить настройки. %1$s</string>
+
+    <string name="msg_applying">Применение настроек…</string>
+    <string name="msg_zram_applied">ZRAM переключён, подкачка активна.</string>
+    <string name="msg_zram_unchanged">Настройки ZRAM не изменены.</string>
+    <string name="msg_zram_deferred">Переключение ZRAM отложено. Проверьте свободную память и статус VLU в журнале.</string>
+    <string name="msg_zram_unsupported">Выбранная конфигурация ZRAM недоступна на этом устройстве.</string>
+    <string name="msg_zram_failed">Не удалось переключить ZRAM. Проверьте результат восстановления в журнале.</string>
+    <string name="msg_zram_unknown">Не удалось подтвердить результат настройки ZRAM.</string>
+    <string name="msg_apply_timeout">Время ожидания применения истекло. Подождите немного и обновите состояние.</string>
+    <string name="msg_cache_failed">Не удалось проверить лимит кэшированных процессов.</string>
+    <string name="msg_cached_reverted">Восстановлен стандартный лимит, так как предел пустых процессов опустился ниже 8.</string>
+    <string name="msg_apply_failed">Ошибка применения: %1$s</string>
+    <string name="msg_dropping_slab">Очистка неиспользуемых кэшей Slab (dentry/inode)…</string>
+    <string name="msg_slab_freed">Освобождено %1$d МБ Slab (текущий Slab: %2$d МБ)</string>
+    <string name="msg_slab_no_change">Избыточного кэша Slab для очистки нет (текущий Slab: %1$d МБ)</string>
+</resources>

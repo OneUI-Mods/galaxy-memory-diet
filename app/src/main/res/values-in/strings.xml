@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Galaxy Memory Diet</string>
+    <string name="brand">KernelSU Memory Tuner</string>
+    <string name="headline">Optimasi Memori &amp; Kontrol ZRAM</string>
+    <string name="intro">Kurangi beban RAM dan kernel secara aman tanpa mematikan fitur: atur kompresi ZRAM (kecepatan/rasio), parameter VM, THP, batas proses cache, dan pelacakan latar belakang.</string>
+
+    <string name="status_label">Status Saat Ini</string>
+    <string name="btn_refresh">Segarkan</string>
+    <string name="status_loading_title">Memuat…</string>
+    <string name="status_loading_msg">Membaca status modul dan memori kernel melalui root</string>
+    <string name="status_no_root_title">Akses Root Diperlukan</string>
+    <string name="status_no_root_msg">Berikan izin root untuk aplikasi ini di KernelSU, APatch, atau Magisk.</string>
+    <string name="status_timeout_title">Permintaan root habis waktu</string>
+    <string name="status_read_failed_title">Tidak dapat membaca status perangkat</string>
+    <string name="status_stale_msg">Menampilkan nilai terakhir yang diketahui. Ketuk Segarkan untuk mencoba lagi.</string>
+    <string name="status_retry_msg">Ketuk Segarkan untuk mencoba lagi.</string>
+    <string name="status_removing_title">Penghapusan modul dijadwalkan</string>
+    <string name="status_removing_msg">Pembaruan dan perubahan dijeda. Untuk memulihkan pengaturan terlebih dahulu, batalkan penghapusan di manajer root Anda.</string>
+    <string name="status_update_title">Pembaruan modul diperlukan</string>
+    <string name="status_update_msg">Perbarui modul agar perubahan pengaturan dapat diverifikasi.</string>
+    <string name="status_no_module_title">Modul Belum Terpasang</string>
+    <string name="status_no_module_msg">Pasang modul bawaan agar pengaturan langsung diterapkan.</string>
+    <string name="status_disabled_title">Modul Dinonaktifkan</string>
+    <string name="status_disabled_msg">Aktifkan Galaxy Memory Diet di manajer root Anda.</string>
+    <string name="status_check_result">Periksa hasil penerapan</string>
+    <string name="status_active_title">Optimasi Aktif</string>
+    <string name="status_active_msg">Pengaturan diterapkan saat boot. Pergantian ZRAM dapat ditunda tergantung kondisi perangkat.</string>
+
+    <string name="btn_module_install">Pasang modul bawaan (%1$s)</string>
+    <string name="btn_module_update">Perbarui modul (%1$s)</string>
+    <string name="status_module_installing">Memasang modul %1$s…</string>
+    <string name="status_module_updating">Memperbarui modul ke %1$s…</string>
+    <string name="msg_module_installed">Modul %1$s terpasang</string>
+    <string name="msg_module_updated">Modul diperbarui ke %1$s</string>
+    <string name="msg_module_install_failed">Gagal memasang modul (%1$s)</string>
+    <string name="msg_module_update_failed">Gagal memperbarui modul (%1$s)</string>
+
+    <string name="label_module">Modul</string>
+    <string name="label_mem_avail">RAM Tersedia (MemAvailable)</string>
+    <string name="label_zram">ZRAM (Algoritma / Rasio / Fisik)</string>
+    <string name="label_slab">Slab / PageTables / THP</string>
+    <string name="label_vm">VM (swappiness / vfs / page-cluster)</string>
+    <string name="label_cached_trace">Batas Cache / Perfetto Latar</string>
+    <string name="cached_empty_trace">%1$s (empty %2$s) / %3$s</string>
+    <string name="cached_trace">%1$s / %2$s</string>
+    <string name="value_unknown">—</string>
+    <string name="value_not_installed">Belum terpasang</string>
+    <string name="value_disabled">Nonaktif</string>
+    <string name="value_active_suffix">Aktif</string>
+    <string name="trace_stopped">Dihentikan</string>
+    <string name="trace_running">Berjalan</string>
+
+    <string name="section_zram_title">Algoritma Kompresi ZRAM</string>
+    <string name="section_zram_desc">Seimbangkan kecepatan dekompresi (respons pindah aplikasi) dan rasio kompresi. Pada perangkat dengan Samsung VLU, aktifkan Mode ZRAM Khusus RAM di bawah agar bisa beralih langsung dengan aman sambil mempertahankan kompresi perangkat keras QPaCE.</string>
+    <string name="zram_lz4">lz4 (Cepat · Disarankan)</string>
+    <string name="zram_zstd">zstd (Kompresi Tinggi)</string>
+    <string name="zram_lzo_rle">lzo-rle (Bawaan)</string>
+    <string name="zram_lzo">lzo</string>
+    <string name="zram_keep">Biarkan Bawaan</string>
+
+    <string name="section_vm_title">Penyetelan VM &amp; Proses Cache</string>
+    <string name="section_vm_desc">Atur swap ZRAM dan pemulihan F2FS Slab. Secara bawaan One UI mengelola batas cache secara otomatis. Jika batas manual menyisakan kurang dari 8 proses kosong, modul akan kembali ke bawaan.</string>
+    <string name="label_swappiness">vm.swappiness (Disarankan: 60)</string>
+    <string name="label_vfs_pressure">vm.vfs_cache_pressure (Disarankan: 150)</string>
+    <string name="label_max_cached">Batas proses cache (Bawaan/Otomatis disarankan)</string>
+    <string name="cached_stock">Bawaan (Disarankan)</string>
+
+    <string name="section_toggles_title">Optimasi Individual</string>
+    <string name="section_toggles_desc">Sakelar kernel aman tanpa pengurangan fitur. Berlaku langsung dan tetap tersimpan setelah mulai ulang.</string>
+    <string name="feat_thp_title">Batasi THP ke madvise</string>
+    <string name="feat_thp_desc">Mencegah fragmentasi internal 2 MB oleh Transparent Huge Pages (pembengkakan AnonHugePages) pada proses latar.</string>
+    <string name="feat_page_cluster_title">vm.page-cluster = 0 (nonaktifkan readahead)</string>
+    <string name="feat_page_cluster_desc">Menonaktifkan pembacaan awal swap untuk menurunkan latensi page-in ZRAM dan mengurangi pemborosan RAM.</string>
+    <string name="feat_no_trace_title">Hentikan Perfetto / atrace selalu aktif</string>
+    <string name="feat_no_trace_desc">Menghentikan pelacakan laporan bug latar belakang (~70 MB buffer traced + beban pencatatan tiap bingkai).</string>
+    <string name="feat_ram_only_zram_title">Mode ZRAM Khusus RAM (Nonaktifkan VLU)</string>
+    <string name="feat_ram_only_zram_desc">Nonaktif secara bawaan. Menonaktifkan writeback NAND Samsung VLU / RAM Plus agar penggantian algoritma ZRAM berjalan langsung sambil mempertahankan kompresi perangkat keras QPaCE.</string>
+
+    <string name="section_log_title">Log Penerapan Terakhir</string>
+    <string name="log_empty">Belum ada log penerapan.</string>
+
+    <string name="btn_reapply">Terapkan Ulang Sekarang</string>
+    <string name="btn_drop_slab">Bersihkan Slab</string>
+    <string name="btn_restore">Pulihkan cache dan pelacakan sebelum menghapus</string>
+    <string name="footer_safety_note">Sebelum menghapus modul, pulihkan pengaturan permanen lewat tombol di bawah log.</string>
+    <string name="msg_restoring">Memulihkan pengaturan permanen…</string>
+    <string name="msg_restored">Pembatalan batas cache dan pengaktifan pelacakan untuk boot berikutnya telah diverifikasi. Hapus modul lalu mulai ulang perangkat.</string>
+    <string name="msg_restore_failed">Tidak dapat memverifikasi pemulihan. Periksa log dan coba lagi sebelum menghapus.</string>
+    <string name="msg_module_apply_failed">Modul terpasang, tetapi gagal menerapkan pengaturan. %1$s</string>
+
+    <string name="msg_applying">Menerapkan pengaturan…</string>
+    <string name="msg_zram_applied">ZRAM diganti dan swap aktif.</string>
+    <string name="msg_zram_unchanged">Pengaturan ZRAM tidak berubah.</string>
+    <string name="msg_zram_deferred">Perubahan ZRAM ditunda. Periksa memori tersedia dan status VLU di log.</string>
+    <string name="msg_zram_unsupported">Konfigurasi ZRAM yang dipilih tidak tersedia di perangkat ini.</string>
+    <string name="msg_zram_failed">Gagal mengganti ZRAM. Periksa hasil pemulihan di log.</string>
+    <string name="msg_zram_unknown">Tidak dapat memastikan hasil ZRAM.</string>
+    <string name="msg_apply_timeout">Permintaan habis waktu. Tunggu sebentar lalu segarkan status.</string>
+    <string name="msg_cache_failed">Tidak dapat memverifikasi batas proses cache.</string>
+    <string name="msg_cached_reverted">Batas bawaan dipulihkan karena batas proses kosong turun di bawah 8.</string>
+    <string name="msg_apply_failed">Penerapan gagal: %1$s</string>
+    <string name="msg_dropping_slab">Memulihkan cache Slab yang tidak terpakai (dentry/inode)…</string>
+    <string name="msg_slab_freed">Membebaskan %1$d MB Slab (Slab saat ini: %2$d MB)</string>
+    <string name="msg_slab_no_change">Tidak ada kelebihan Slab yang dibebaskan (Slab saat ini: %1$d MB)</string>
+</resources>
