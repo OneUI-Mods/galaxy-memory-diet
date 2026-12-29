@@ -16,11 +16,11 @@
 
 ## 移除模組之前
 
-1. 開機後，點選 Galaxy Memory Diet 套用日誌下方的**移除前還原快取上限與追蹤**。若已排程移除，請先於 Root 管理應用程式取消排程，再回到 Galaxy Memory Diet 點選**重新整理**。
-2. 等待確認快取上限覆寫已清除且下次開機將恢復追蹤的訊息。應用程式會讀回 `device_config` 與 `persist.traced.enable` 並寫入套用日誌。若驗證失敗，請檢視日誌並於移除前重試。
+1. 開機後，點選 Galaxy Memory Diet 套用日誌下方的**移除前還原永久設定**。若已排程移除，請先於 Root 管理應用程式取消排程，再回到 Galaxy Memory Diet 點選**重新整理**。
+2. 等待確認快取上限與空行程保留時間的覆寫均已清除且下次開機將恢復追蹤的訊息。應用程式會讀回 `device_config` 與 `persist.traced.enable` 並寫入套用日誌。若驗證失敗，請檢視日誌並於移除前重試。
 3. 於 Root 管理應用程式移除模組並重新開機。VM、THP 等暫時設定會在重新開機後回復原廠值。
 
-開機初期執行的 `uninstall.sh` 僅會刪除設定檔與移轉標記。略過還原步驟可能會留下快取上限與追蹤的永久覆寫設定。
+開機初期執行的 `uninstall.sh` 僅會刪除設定檔與移轉標記。略過還原步驟可能會留下快取上限、空行程保留時間與追蹤的永久覆寫設定。
 
 ## 主要功能
 
@@ -40,10 +40,14 @@
   - 預設為**原廠（建議）**（`max_cached_processes=0`），清除覆寫交由 One UI 自動管理；手動可選 `64`、`96`、`128`、`256`。
   - 自舊版首次升級時，僅當保存值為舊預設 `48` 才移轉為 `0`，後續更新會保留手動設定。
   - 為避免 One UI 9 DHA 導致程序反覆中止與重啟，新上限生效時若偵測到 `CUR_MAX_EMPTY_PROCESSES < 8` 會回復原廠設定；連續 4 次確認仍未生效亦會嘗試清除覆寫並記錄於 `last_apply.log`。
+- **空行程保留時間** (v1.0.14)
+  - 選擇「預設」（`max_empty_time_millis=0`）會清除 `activity_manager` 的覆寫設定，交由 One UI 管理。可選 30 分鐘、6 小時、1 天、**2 天（建議）**或 7 天。縮短時間可減少閒置空行程占用 ZRAM 的時間，但應用程式可能更常重新載入。
+  - 設定會儲存在 `/data/adb/galaxy_memory_diet/config.conf`，開機時會重新套用。可設定 `0` 至 `3600000000` 毫秒。2 天對應 `max_empty_time_millis=172800000`。狀態卡顯示目前生效的值，例如 One UI 9 測試裝置的預設值顯示為 `41.7d`，2 天則顯示為 `2d`。
 - **停止常駐 Perfetto / atrace**
   - 停止背景 `traced` / `traced_probes` 並將 `debug.atrace.tags.enableflags` 設為 0，節省約 70 MB 常駐記憶體並降低每影格追蹤負擔。
-- **一鍵 Slab 回收與套用日誌**
-  - 從管理應用程式安全回收 dentry / inode Slab 快取（`drop_caches=2`），並檢視釋放量與最近套用日誌。
+- **回收 Slab 和 ZRAM** (v1.0.14)
+  - 回收 dentry / inode Slab 快取（`drop_caches=2`）後，支援此功能的裝置會將 `1` 寫入 `/sys/block/zram0/compact`，重整 zsmalloc 碎片。此操作不會結束已換出的應用程式，也不會變更 ZRAM 容量、快取上限或 `vm.swappiness`。
+  - 若 `mm_stat` 的第三個欄位（`mem_used_total`）減少，應用程式會分別顯示 Slab 和 ZRAM 的釋放量。S26 Ultra 曾在一次測試中釋放約 500 MB，實際效果取決於碎片狀況。不支援重整的裝置仍可回收 Slab。
 - **Material 3 與 Material You**
   - 透過應用程式內的 **Material You** 開關，在隨桌布變化的動態色彩（開）與預設藍色主題（關）之間即時切換。
 - **全螢幕授權條款畫面**
@@ -70,7 +74,7 @@
 需要 Android SDK 37.2、Build Tools 37.0.0、JDK 17 以上，並將 `python3` 加入 `PATH`（建置 APK 時產生內建 ZIP 用）。
 
 ```bash
-./gradlew testDebugUnitTest lintDebug assembleRelease --no-daemon
+./gradlew --no-daemon -Dkotlin.compiler.execution.strategy=in-process :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 python3 scripts/build-zip.py
 ```
 

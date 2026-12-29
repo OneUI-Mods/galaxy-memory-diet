@@ -41,9 +41,9 @@
     <string name="label_zram">ZRAM(알고리즘 / 압축률 / 물리 사용량)</string>
     <string name="label_slab">Slab / PageTables / THP</string>
     <string name="label_vm">VM(swappiness / vfs / page-cluster)</string>
-    <string name="label_cached_trace">캐시 상한 / 상시 Perfetto</string>
-    <string name="cached_empty_trace">%1$s (empty %2$s) / %3$s</string>
-    <string name="cached_trace">%1$s / %2$s</string>
+    <string name="label_cached_trace">캐시 상한 / 빈 프로세스 유지 시간 / Perfetto</string>
+    <string name="cached_empty_trace">%1$s (빈 프로세스 %2$s) / %3$s / %4$s</string>
+    <string name="cached_trace">%1$s / %2$s / %3$s</string>
     <string name="value_unknown">—</string>
     <string name="value_not_installed">미설치</string>
     <string name="value_disabled">비활성</string>
@@ -66,6 +66,15 @@
     <string name="label_max_cached">캐시 프로세스 상한(기본 자동 조정 권장)</string>
     <string name="cached_stock">기본(권장)</string>
 
+    <string name="label_empty_time">빈 프로세스 유지 시간 (max_empty_time_millis)</string>
+    <string name="empty_time_desc">기본값은 One UI에서 관리합니다. 시간을 줄이면 사용하지 않는 빈 프로세스가 더 빨리 종료되어 앱이 더 자주 다시 로드될 수 있습니다.</string>
+    <string name="empty_time_stock">기본</string>
+    <string name="empty_time_30m">30분</string>
+    <string name="empty_time_6h">6시간</string>
+    <string name="empty_time_1d">1일</string>
+    <string name="empty_time_2d">2일(권장)</string>
+    <string name="empty_time_7d">7일</string>
+
     <string name="section_toggles_title">개별 최적화 토글</string>
     <string name="section_toggles_desc">기능 손실 없이 동작하는 안전한 커널 항목입니다. 전환 시 즉시 반영되며 재부팅 후에도 유지됩니다.</string>
     <string name="feat_thp_title">THP를 madvise로 제한</string>
@@ -81,11 +90,13 @@
     <string name="log_empty">아직 적용 로그가 없습니다.</string>
 
     <string name="btn_reapply">지금 다시 적용</string>
-    <string name="btn_drop_slab">Slab 회수</string>
-    <string name="btn_restore">제거 전 캐시 상한 및 추적 복원</string>
+    <string name="btn_drop_slab">Slab 및 ZRAM 회수</string>
+    <string name="btn_drop_slab_legacy">Slab 회수</string>
+    <string name="btn_restore">제거 전 영구 설정 복원</string>
     <string name="footer_safety_note">모듈을 제거하기 전에 로그 아래 버튼으로 영구 설정을 복원하세요.</string>
     <string name="msg_restoring">영구 설정을 복원하는 중…</string>
-    <string name="msg_restored">캐시 상한 재정의 해제와 다음 부팅 시 추적 활성화를 확인했습니다. 이제 모듈을 제거하고 재부팅하세요.</string>
+    <string name="msg_restored">캐시 상한과 유지 시간을 기본값으로 복원하고 다음 부팅 시 추적을 사용하도록 설정했습니다. 모듈을 제거하고 재부팅하세요.</string>
+    <string name="msg_restored_legacy">캐시 상한 재정의 해제와 다음 부팅 시 추적 활성화를 확인했습니다. 이제 모듈을 제거하고 재부팅하세요.</string>
     <string name="msg_restore_failed">복원 결과를 확인하지 못했습니다. 제거 전 로그를 확인하고 다시 시도하세요.</string>
     <string name="msg_module_apply_failed">모듈은 설치되었지만 설정을 적용하지 못했습니다. %1$s</string>
 
@@ -97,10 +108,13 @@
     <string name="msg_zram_failed">ZRAM 전환에 실패했습니다. 로그에서 복구 결과를 확인하세요.</string>
     <string name="msg_zram_unknown">ZRAM 적용 결과를 확인하지 못했습니다.</string>
     <string name="msg_apply_timeout">적용 요청 시간이 초과되었습니다. 잠시 후 상태를 새로고침하세요.</string>
+    <string name="msg_empty_time_failed">빈 프로세스 유지 시간을 적용하지 못했습니다.</string>
     <string name="msg_cache_failed">캐시 프로세스 상한 반영을 확인하지 못했습니다.</string>
     <string name="msg_cached_reverted">빈 프로세스 상한이 8 미만이어서 캐시 상한을 기본값으로 복원했습니다.</string>
     <string name="msg_apply_failed">적용 실패: %1$s</string>
-    <string name="msg_dropping_slab">불필요한 Slab(dentry/inode) 캐시 회수 중…</string>
-    <string name="msg_slab_freed">Slab %1$d MB를 회수했습니다(현재 Slab: %2$d MB)</string>
+    <string name="msg_dropping_slab">Slab 회수 및 ZRAM 단편화 해소 중…</string>
+    <string name="msg_dropping_slab_legacy">불필요한 Slab(dentry/inode) 캐시 회수 중…</string>
+    <string name="msg_slab_zram_freed">Slab에서 %1$s, ZRAM 단편화 해소로 %2$s를 회수했습니다.</string>
+    <string name="msg_slab_freed">Slab %1$s를 회수했습니다(현재 Slab: %2$d MB)</string>
     <string name="msg_slab_no_change">회수할 여유 Slab이 없습니다(현재 Slab: %1$d MB)</string>
 </resources>

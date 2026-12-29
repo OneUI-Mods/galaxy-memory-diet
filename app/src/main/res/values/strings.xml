@@ -41,9 +41,9 @@
     <string name="label_zram">ZRAM（方式 / 圧縮倍率 / 物理使用）</string>
     <string name="label_slab">Slab / PageTables / THP</string>
     <string name="label_vm">VM（swappiness / vfs / page-cluster）</string>
-    <string name="label_cached_trace">キャッシュ上限 / 常時 Perfetto</string>
-    <string name="cached_empty_trace">%1$s (empty %2$s) / %3$s</string>
-    <string name="cached_trace">%1$s / %2$s</string>
+    <string name="label_cached_trace">キャッシュ上限 / 空プロセス保持時間 / 常時 Perfetto</string>
+    <string name="cached_empty_trace">%1$s (空 %2$s) / %3$s / %4$s</string>
+    <string name="cached_trace">%1$s / %2$s / %3$s</string>
     <string name="value_unknown">—</string>
     <string name="value_not_installed">未導入</string>
     <string name="value_disabled">無効</string>
@@ -70,6 +70,15 @@
     <string name="cached_limit_128" translatable="false">128</string>
     <string name="cached_limit_256" translatable="false">256</string>
 
+    <string name="label_empty_time">空プロセスの保持時間 (max_empty_time_millis)</string>
+    <string name="empty_time_desc">標準では One UI に任せます。短くすると、使われていない空プロセスが早く終了し、アプリの再読み込みが増えることがあります。</string>
+    <string name="empty_time_stock">標準</string>
+    <string name="empty_time_30m">30分</string>
+    <string name="empty_time_6h">6時間</string>
+    <string name="empty_time_1d">1日</string>
+    <string name="empty_time_2d">2日（推奨）</string>
+    <string name="empty_time_7d">7日</string>
+
     <string name="section_toggles_title">個別最適化トグル</string>
     <string name="section_toggles_desc">すべて機能削減なしで動作する安全項目です。切り替えると即時反映・再起動後も維持されます。</string>
     <string name="feat_thp_title">THP を madvise 限定にする</string>
@@ -85,11 +94,13 @@
     <string name="log_empty">まだ適用ログがありません。</string>
 
     <string name="btn_reapply">今すぐ再適用</string>
-    <string name="btn_drop_slab">Slab 回収</string>
-    <string name="btn_restore">削除前にキャッシュ上限とトレースを復元</string>
+    <string name="btn_drop_slab">Slab・ZRAM を回収</string>
+    <string name="btn_drop_slab_legacy">Slab 回収</string>
+    <string name="btn_restore">削除前に永続設定を復元</string>
     <string name="footer_safety_note">モジュールを削除する前に、適用ログ下のボタンで永続設定を復元してください。</string>
     <string name="msg_restoring">永続設定を復元しています…</string>
-    <string name="msg_restored">キャッシュ上限の解除とトレースの有効化を確認しました。モジュールを削除して再起動してください。</string>
+    <string name="msg_restored">キャッシュ上限と保持時間を標準に戻し、次回起動時のトレースを有効にしました。モジュールを削除して再起動してください。</string>
+    <string name="msg_restored_legacy">キャッシュ上限の解除とトレースの有効化を確認しました。モジュールを削除して再起動してください。</string>
     <string name="msg_restore_failed">永続設定の復元を確認できませんでした。削除前にログを確認して再試行してください。</string>
     <string name="msg_module_apply_failed">モジュールは導入済みですが、設定の適用に失敗しました。%1$s</string>
 
@@ -101,10 +112,13 @@
     <string name="msg_zram_failed">ZRAM の切り替えに失敗しました。復旧結果をログで確認してください。</string>
     <string name="msg_zram_unknown">ZRAM の適用結果を確認できませんでした。</string>
     <string name="msg_apply_timeout">適用処理がタイムアウトしました。しばらく待ってから状態を更新してください。</string>
+    <string name="msg_empty_time_failed">空プロセスの保持時間を適用できませんでした。</string>
     <string name="msg_cache_failed">キャッシュ上限の反映を確認できませんでした。</string>
     <string name="msg_cached_reverted">空プロセスの上限が 8 未満のため、キャッシュ上限を標準に戻しました</string>
     <string name="msg_apply_failed">適用に失敗しました: %1$s</string>
-    <string name="msg_dropping_slab">不要な Slab（dentry/inode）を回収中…</string>
-    <string name="msg_slab_freed">Slab を %1$d MB 解放しました（現在 Slab: %2$d MB）</string>
+    <string name="msg_dropping_slab">Slab を回収し、ZRAM の断片化を解消しています…</string>
+    <string name="msg_dropping_slab_legacy">不要な Slab（dentry/inode）を回収中…</string>
+    <string name="msg_slab_zram_freed">Slab を %1$s、ZRAM の断片化解消で %2$s 解放しました。</string>
+    <string name="msg_slab_freed">Slab を %1$s 解放しました（現在 Slab: %2$d MB）</string>
     <string name="msg_slab_no_change">回収対象の余剰 Slab はありませんでした（現在 Slab: %1$d MB）</string>
 </resources>

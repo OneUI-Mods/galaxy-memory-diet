@@ -16,11 +16,11 @@ Samsung Galaxy / One UI（Android 17 / API 37 以降）向けに、**機能を�
 
 ## モジュールを削除する前に
 
-1. 端末の起動後、Galaxy Memory Diet の適用ログ下にある「**削除前にキャッシュ上限とトレースを復元**」を押します。すでに削除を予約している場合は Root 管理アプリで予約を取り消し、Galaxy Memory Diet で「更新」を押します。
-2. キャッシュ上限の上書き解除と、次回起動時のトレース有効化を確認するメッセージを待ちます。アプリは `device_config` と `persist.traced.enable` を読み戻し、結果を適用ログに記録します。復元に失敗した場合はログを確認し、削除前に再試行してください。
+1. 端末の起動後、Galaxy Memory Diet の適用ログ下にある「**削除前に永続設定を復元**」を押します。すでに削除を予約している場合は Root 管理アプリで予約を取り消し、Galaxy Memory Diet で「更新」を押します。
+2. キャッシュ上限と空プロセス保持時間が標準に戻り、次回起動時のトレースが有効になったことをメッセージで確認します。アプリは `device_config` と `persist.traced.enable` を読み戻し、結果を適用ログに記録します。復元に失敗した場合はログを確認し、削除前に再試行してください。
 3. Root 管理アプリからモジュールを削除し、再起動します。VM・THP などの一時設定は再起動時に端末の初期設定に戻ります。
 
-起動初期に実行される `uninstall.sh` は設定ファイルと移行記録のみを削除します。復元操作を省くとキャッシュ上限とトレースの永続設定が残ることがあります。
+起動初期に実行される `uninstall.sh` は設定ファイルと移行記録のみを削除します。復元操作を省くとキャッシュ上限・空プロセス保持時間・トレースの永続設定が残ることがあります。
 
 ## 主な機能
 
@@ -40,10 +40,14 @@ Samsung Galaxy / One UI（Android 17 / API 37 以降）向けに、**機能を�
   - 既定は「標準（推奨）」（`max_cached_processes=0`）です。上書きを解除し、One UI に自動調整を任せます。手動では `64`・`96`・`128`・`256` を選べます。
   - 旧版からの初回更新時に、保存値が旧既定値の `48` なら `0` に移行します。以降の更新では手動設定を維持します。
   - One UI 9 の DHA によるプロセスの終了・再起動の繰り返しを防ぐため、要求した上限が反映された時点で `CUR_MAX_EMPTY_PROCESSES < 8` を検出すると標準に戻します。4 回の確認で反映を確認できない場合も上書きの解除を試み、適用失敗として `last_apply.log` に記録します。保存値は維持され、次回適用時に再判定します。
+- **空プロセスの保持時間** (v1.0.14)
+  - 既定の「標準」（`max_empty_time_millis=0`）では `activity_manager` の上書きを削除し、One UI に任せます。30分・6時間・1日・**2日（推奨）**・7日から選べます。短くすると、長時間使っていない空プロセスが ZRAM を占有する時間を減らせますが、アプリの再読み込みが増えることがあります。
+  - 選択は `/data/adb/galaxy_memory_diet/config.conf` に保存し、起動時に再適用します。指定範囲は `0`〜`3600000000` ms、2日は `max_empty_time_millis=172800000` です。ステータスカードには有効な保持時間を表示します。One UI 9 で確認した標準値は `41.7d`、2日なら `2d` と表示されます。
 - **常時 Perfetto / atrace の停止**
   - バックグラウンドの `traced` / `traced_probes` を停止し、`debug.atrace.tags.enableflags` を 0 に設定します。常駐メモリを約 70 MB 節約し、毎フレームの計測負荷を抑えます。
-- **ワンタップ Slab 回収 & ログ閲覧**
-  - 管理アプリから dentry / inode Slab のみ（`drop_caches=2`）を安全に回収し、解放量と直近の適用ログを確認できます。
+- **Slab・ZRAM を回収** (v1.0.14)
+  - dentry / inode の Slab を回収（`drop_caches=2`）した後、対応端末では `/sys/block/zram0/compact` に `1` を書き込み、スワップ中のアプリを終了せずに zsmalloc の断片化を解消します。ZRAM 容量、キャッシュ上限、`vm.swappiness` は変更しません。
+  - `mm_stat` の第3項目（`mem_used_total`）が減った場合は、Slab と ZRAM の解放量を別々に表示します。S26 Ultra では約 500 MB が戻った例があります。回収量は断片化の状態によって変わり、非対応端末では Slab のみ回収します。
 - **Material 3 と Material You**
   - アプリ内の **Material You** スイッチで、壁紙の色に合わせる Dynamic Color（オン）と標準のブルーテーマ（オフ）をすぐに切り替えられます。
 - **フルスクリーンのライセンス画面**
@@ -70,7 +74,7 @@ Android 13 以降の OS「アプリの言語」設定（**設定 → アプリ �
 Android SDK 37.2、Build Tools 37.0.0、JDK 17 以上と `python3`（APK ビルド時の内蔵 ZIP 生成用）が必要です。
 
 ```bash
-./gradlew testDebugUnitTest lintDebug assembleRelease --no-daemon
+./gradlew --no-daemon -Dkotlin.compiler.execution.strategy=in-process :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 python3 scripts/build-zip.py
 ```
 

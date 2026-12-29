@@ -41,9 +41,9 @@
     <string name="label_zram">ZRAM (Algoritma / Rasio / Fisik)</string>
     <string name="label_slab">Slab / PageTables / THP</string>
     <string name="label_vm">VM (swappiness / vfs / page-cluster)</string>
-    <string name="label_cached_trace">Batas Cache / Perfetto Latar</string>
-    <string name="cached_empty_trace">%1$s (empty %2$s) / %3$s</string>
-    <string name="cached_trace">%1$s / %2$s</string>
+    <string name="label_cached_trace">Batas cache / Masa simpan proses kosong / Perfetto</string>
+    <string name="cached_empty_trace">%1$s (kosong %2$s) / %3$s / %4$s</string>
+    <string name="cached_trace">%1$s / %2$s / %3$s</string>
     <string name="value_unknown">—</string>
     <string name="value_not_installed">Belum terpasang</string>
     <string name="value_disabled">Nonaktif</string>
@@ -66,6 +66,15 @@
     <string name="label_max_cached">Batas proses cache (Bawaan/Otomatis disarankan)</string>
     <string name="cached_stock">Bawaan (Disarankan)</string>
 
+    <string name="label_empty_time">Masa simpan proses kosong (max_empty_time_millis)</string>
+    <string name="empty_time_desc">Secara default, One UI mengatur durasinya. Durasi lebih singkat membuat sistem mengakhiri proses kosong lebih cepat sehingga aplikasi mungkin lebih sering dimuat ulang.</string>
+    <string name="empty_time_stock">Bawaan</string>
+    <string name="empty_time_30m">30 menit</string>
+    <string name="empty_time_6h">6 jam</string>
+    <string name="empty_time_1d">1 hari</string>
+    <string name="empty_time_2d">2 hari (disarankan)</string>
+    <string name="empty_time_7d">7 hari</string>
+
     <string name="section_toggles_title">Optimasi Individual</string>
     <string name="section_toggles_desc">Sakelar kernel aman tanpa pengurangan fitur. Berlaku langsung dan tetap tersimpan setelah mulai ulang.</string>
     <string name="feat_thp_title">Batasi THP ke madvise</string>
@@ -81,11 +90,13 @@
     <string name="log_empty">Belum ada log penerapan.</string>
 
     <string name="btn_reapply">Terapkan Ulang Sekarang</string>
-    <string name="btn_drop_slab">Bersihkan Slab</string>
-    <string name="btn_restore">Pulihkan cache dan pelacakan sebelum menghapus</string>
+    <string name="btn_drop_slab">Bersihkan Slab dan ZRAM</string>
+    <string name="btn_drop_slab_legacy">Bersihkan Slab</string>
+    <string name="btn_restore">Pulihkan setelan permanen sebelum menghapus modul</string>
     <string name="footer_safety_note">Sebelum menghapus modul, pulihkan pengaturan permanen lewat tombol di bawah log.</string>
     <string name="msg_restoring">Memulihkan pengaturan permanen…</string>
-    <string name="msg_restored">Pembatalan batas cache dan pengaktifan pelacakan untuk boot berikutnya telah diverifikasi. Hapus modul lalu mulai ulang perangkat.</string>
+    <string name="msg_restored">Batas cache dan masa simpan kembali ke nilai bawaan. Pelacakan aktif saat boot berikutnya. Hapus modul lalu mulai ulang perangkat.</string>
+    <string name="msg_restored_legacy">Pembatalan batas cache dan pengaktifan pelacakan untuk boot berikutnya telah diverifikasi. Hapus modul lalu mulai ulang perangkat.</string>
     <string name="msg_restore_failed">Tidak dapat memverifikasi pemulihan. Periksa log dan coba lagi sebelum menghapus.</string>
     <string name="msg_module_apply_failed">Modul terpasang, tetapi gagal menerapkan pengaturan. %1$s</string>
 
@@ -97,10 +108,13 @@
     <string name="msg_zram_failed">Gagal mengganti ZRAM. Periksa hasil pemulihan di log.</string>
     <string name="msg_zram_unknown">Tidak dapat memastikan hasil ZRAM.</string>
     <string name="msg_apply_timeout">Permintaan habis waktu. Tunggu sebentar lalu segarkan status.</string>
+    <string name="msg_empty_time_failed">Gagal menerapkan masa simpan proses kosong.</string>
     <string name="msg_cache_failed">Tidak dapat memverifikasi batas proses cache.</string>
     <string name="msg_cached_reverted">Batas bawaan dipulihkan karena batas proses kosong turun di bawah 8.</string>
     <string name="msg_apply_failed">Penerapan gagal: %1$s</string>
-    <string name="msg_dropping_slab">Memulihkan cache Slab yang tidak terpakai (dentry/inode)…</string>
-    <string name="msg_slab_freed">Membebaskan %1$d MB Slab (Slab saat ini: %2$d MB)</string>
+    <string name="msg_dropping_slab">Membersihkan Slab dan memadatkan ZRAM…</string>
+    <string name="msg_dropping_slab_legacy">Memulihkan cache Slab yang tidak terpakai (dentry/inode)…</string>
+    <string name="msg_slab_zram_freed">Memori yang dibebaskan dari Slab sebesar %1$s dan dari pemadatan ZRAM sebesar %2$s.</string>
+    <string name="msg_slab_freed">Membebaskan %1$s Slab (Slab saat ini: %2$d MB)</string>
     <string name="msg_slab_no_change">Tidak ada kelebihan Slab yang dibebaskan (Slab saat ini: %1$d MB)</string>
 </resources>

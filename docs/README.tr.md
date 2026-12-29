@@ -16,11 +16,11 @@ Genellikle yeniden başlatma veya ayrı ZIP kurulumu gerekmez. Manuel kurulum te
 
 ## Modülü kaldırmadan önce
 
-1. Android başladıktan sonra Galaxy Memory Diet günlüğünün altındaki **Kaldırmadan önce önbellek sınırını ve izlemeyi geri yükle** seçeneğine dokunun. Kaldırma zaten planlandıysa root yöneticinizde iptal edip uygulamada **Yenile**’ye dokunun.
-2. Önbellek geçersiz kılmasının temizlendiğini ve sonraki açılış için izlemenin etkinleştirildiğini doğrulayan mesajı bekleyin. Uygulama `device_config` ve `persist.traced.enable` değerlerini geri okuyup günlüğe yazar. Doğrulama başarısız olursa kaldırmadan önce tekrar deneyin.
+1. Android başladıktan sonra Galaxy Memory Diet günlüğünün altındaki **Kaldırmadan önce kalıcı ayarları geri yükle** seçeneğine dokunun. Kaldırma zaten planlandıysa root yöneticinizde iptal edip uygulamada **Yenile**’ye dokunun.
+2. Önbellek sınırının ve boş süreç saklama süresinin varsayılana döndüğünü ve sonraki açılış için izlemenin etkinleştirildiğini doğrulayan mesajı bekleyin. Uygulama `device_config` ve `persist.traced.enable` değerlerini geri okuyup günlüğe yazar. Doğrulama başarısız olursa kaldırmadan önce tekrar deneyin.
 3. Root yöneticinizden modülü kaldırıp cihazı yeniden başlatın. Geçici VM ve THP ayarları açılışta varsayılana döner.
 
-Erken açılışta çalışan `uninstall.sh` yalnızca yapılandırma dosyasını ve geçiş işaretini siler. Geri yükleme adımı atlanırsa kalıcı önbellek ve izleme ayarları kalabilir.
+Erken açılışta çalışan `uninstall.sh` yalnızca yapılandırma dosyasını ve geçiş işaretini siler. Geri yükleme adımı atlanırsa önbellek sınırı, boş süreç saklama süresi ve izleme ayarlarındaki değişiklikler kalıcı olabilir.
 
 ## Özellikler
 
@@ -40,10 +40,14 @@ Erken açılışta çalışan `uninstall.sh` yalnızca yapılandırma dosyasın�
   - Varsayılan **Standart (Önerilen)** (`max_cached_processes=0`) seçeneği geçersiz kılmayı temizler ve yönetimi One UI’a bırakır. Manuel seçenekler: `64`, `96`, `128`, `256`.
   - Eski sürümden ilk yükseltmede yalnızca eski varsayılan `48` değeri `0`’a taşınır; manuel ayarlar korunur.
   - One UI 9 DHA kaynaklı sürekli işlem kapatma/yeniden başlatma döngülerini önlemek için sınır etkinleştiğinde `CUR_MAX_EMPTY_PROCESSES < 8` algılanırsa standart davranış geri yüklenir; dört denetimde onaylanamazsa geçersiz kılma temizlenir ve `last_apply.log` dosyasına kaydedilir.
+- **Boş süreç saklama süresi** (v1.0.14)
+  - **Varsayılan** (`max_empty_time_millis=0`) seçeneği `activity_manager` içindeki özel değeri siler ve süreyi One UI belirler. 30 dakika, 6 saat, 1 gün, **2 gün (önerilen)** veya 7 gün seçebilirsiniz. Kısa süreler boş süreçlerin ZRAM kullanım süresini azaltır ancak uygulamalar daha sık yeniden yüklenebilir.
+  - Modül seçimi `/data/adb/galaxy_memory_diet/config.conf` dosyasına kaydeder ve açılışta yeniden uygular. Geçerli aralık `0` ile `3600000000` ms arasındadır. İki gün için `max_empty_time_millis=172800000` ayarını kullanın. Durum kartı geçerli süreyi gösterir. Örneğin One UI 9 test cihazının varsayılan süresi `41.7d`, iki gün ise `2d` olarak görünür.
 - **Sürekli açık Perfetto / atrace’i durdurma**
   - Arka plandaki `traced` / `traced_probes` servislerini durdurur ve `debug.atrace.tags.enableflags` değerini 0 yapar; yaklaşık 70 MB yerleşik bellek tasarrufu ve kare başına izleme yükü azalması sağlar.
-- **Tek dokunuşla Slab temizliği ve uygulama günlükleri**
-  - Uygulamadan yalnızca dentry/inode Slab önbelleğini (`drop_caches=2`) güvenle temizler ve kurtarılan bellek ile son günlükleri gösterir.
+- **Slab ve ZRAM temizle** (v1.0.14)
+  - Modül, dentry ve inode Slab önbelleklerini temizledikten (`drop_caches=2`) sonra desteklenen cihazlarda `/sys/block/zram0/compact` dosyasına `1` yazar. Böylece zsmalloc sayfalarını birleştirir. Takas alanındaki uygulamalar açık kalır, ZRAM kapasitesi, önbellek sınırı ve `vm.swappiness` değişmez.
+  - `mm_stat` içindeki üçüncü alan (`mem_used_total`) azalırsa uygulama Slab ve ZRAM için boşaltılan belleği ayrı ayrı gösterir. S26 Ultra ile yapılan bir testte yaklaşık 500 MB boşaltıldı. Sonuç parçalanma düzeyine bağlıdır. Birleştirmeyi desteklemeyen cihazlarda yalnızca Slab temizlenir.
 - **Material 3 ve Material You**
   - **Material You** anahtarı duvar kağıdına dayalı dinamik renkler ile standart mavi tema arasında anında geçiş yapar.
 - **Tam ekran lisans görüntüleyici**
@@ -70,7 +74,7 @@ Android 13+ uygulama bazlı dil ayarları (**Ayarlar → Uygulamalar → Galaxy 
 Android SDK 37.2, Build Tools 37.0.0, JDK 17+ ve `PATH` üzerinde `python3` (APK derlemesi sırasında yerleşik ZIP oluşturmak için) gereklidir.
 
 ```bash
-./gradlew testDebugUnitTest lintDebug assembleRelease --no-daemon
+./gradlew --no-daemon -Dkotlin.compiler.execution.strategy=in-process :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 python3 scripts/build-zip.py
 ```
 

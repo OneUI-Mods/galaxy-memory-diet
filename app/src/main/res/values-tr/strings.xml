@@ -41,9 +41,9 @@
     <string name="label_zram">ZRAM (Algoritma / Oran / Fiziksel)</string>
     <string name="label_slab">Slab / PageTables / THP</string>
     <string name="label_vm">VM (swappiness / vfs / page-cluster)</string>
-    <string name="label_cached_trace">Önbellek Sınırı / Arka Plan Perfetto</string>
-    <string name="cached_empty_trace">%1$s (empty %2$s) / %3$s</string>
-    <string name="cached_trace">%1$s / %2$s</string>
+    <string name="label_cached_trace">Önbellek sınırı / Boş süreç saklama süresi / Perfetto</string>
+    <string name="cached_empty_trace">%1$s (boş %2$s) / %3$s / %4$s</string>
+    <string name="cached_trace">%1$s / %2$s / %3$s</string>
     <string name="value_unknown">—</string>
     <string name="value_not_installed">Kurulu değil</string>
     <string name="value_disabled">Devre dışı</string>
@@ -66,6 +66,15 @@
     <string name="label_max_cached">Önbellekli işlem sınırı (Standart/Otomatik önerilir)</string>
     <string name="cached_stock">Standart (Önerilen)</string>
 
+    <string name="label_empty_time">Boş süreç saklama süresi (max_empty_time_millis)</string>
+    <string name="empty_time_desc">Varsayılan süreyi One UI belirler. Süreyi kısaltmak boş süreçlerin daha erken sonlandırılmasına ve uygulamaların daha sık yeniden yüklenmesine yol açabilir.</string>
+    <string name="empty_time_stock">Varsayılan</string>
+    <string name="empty_time_30m">30 dk</string>
+    <string name="empty_time_6h">6 saat</string>
+    <string name="empty_time_1d">1 gün</string>
+    <string name="empty_time_2d">2 gün (önerilen)</string>
+    <string name="empty_time_7d">7 gün</string>
+
     <string name="section_toggles_title">Bireysel Optimizasyonlar</string>
     <string name="section_toggles_desc">Özellik kaybı olmayan güvenli çekirdek anahtarları. Anında uygulanır ve yeniden başlatmalarda korunur.</string>
     <string name="feat_thp_title">THP\'yi madvise ile sınırla</string>
@@ -81,11 +90,13 @@
     <string name="log_empty">Henüz uygulama günlüğü yok.</string>
 
     <string name="btn_reapply">Şimdi Yeniden Uygula</string>
-    <string name="btn_drop_slab">Slab Temizle</string>
-    <string name="btn_restore">Kaldırmadan önce önbellek ve izlemeyi geri yükle</string>
+    <string name="btn_drop_slab">Slab ve ZRAM temizle</string>
+    <string name="btn_drop_slab_legacy">Slab Temizle</string>
+    <string name="btn_restore">Kaldırmadan önce kalıcı ayarları geri yükle</string>
     <string name="footer_safety_note">Modülü kaldırmadan önce günlüğün altındaki düğmeyle kalıcı ayarları geri yükleyin.</string>
     <string name="msg_restoring">Kalıcı ayarlar geri yükleniyor…</string>
-    <string name="msg_restored">Önbellek sınırının kaldırıldığı ve bir sonraki açılış için izlemenin etkinleştirildiği doğrulandı. Modülü kaldırıp yeniden başlatın.</string>
+    <string name="msg_restored">Önbellek sınırı ve saklama süresi varsayılana döndü. İzleme bir sonraki açılışta etkinleşecek. Modülü kaldırıp cihazı yeniden başlatın.</string>
+    <string name="msg_restored_legacy">Önbellek sınırının kaldırıldığı ve bir sonraki açılış için izlemenin etkinleştirildiği doğrulandı. Modülü kaldırıp yeniden başlatın.</string>
     <string name="msg_restore_failed">Geri yükleme doğrulanamadı. Kaldırmadan önce günlüğü kontrol edip tekrar deneyin.</string>
     <string name="msg_module_apply_failed">Modül kuruldu ancak ayarlar uygulanamadı. %1$s</string>
 
@@ -97,10 +108,13 @@
     <string name="msg_zram_failed">ZRAM değişikliği başarısız oldu. Kurtarma sonucunu günlükten kontrol edin.</string>
     <string name="msg_zram_unknown">ZRAM uygulama sonucu doğrulanamadı.</string>
     <string name="msg_apply_timeout">İstek zaman aşımına uğradı. Kısa bir süre bekleyip durumu yenileyin.</string>
+    <string name="msg_empty_time_failed">Boş süreç saklama süresi uygulanamadı.</string>
     <string name="msg_cache_failed">Önbellekli işlem sınırı doğrulanamadı.</string>
     <string name="msg_cached_reverted">Boş işlem sınırı 8\'in altına düştüğü için standart sınır geri yüklendi.</string>
     <string name="msg_apply_failed">Uygulama başarısız: %1$s</string>
-    <string name="msg_dropping_slab">Gereksiz Slab önbellekleri (dentry/inode) geri kazanılıyor…</string>
-    <string name="msg_slab_freed">%1$d MB Slab serbest bırakıldı (Mevcut Slab: %2$d MB)</string>
+    <string name="msg_dropping_slab">Slab temizleniyor ve ZRAM birleştiriliyor…</string>
+    <string name="msg_dropping_slab_legacy">Gereksiz Slab önbellekleri (dentry/inode) geri kazanılıyor…</string>
+    <string name="msg_slab_zram_freed">Slab temizliğiyle %1$s, ZRAM birleştirmesiyle %2$s bellek boşaltıldı.</string>
+    <string name="msg_slab_freed">%1$s Slab serbest bırakıldı (Mevcut Slab: %2$d MB)</string>
     <string name="msg_slab_no_change">Geri kazanılacak fazla Slab yok (Mevcut Slab: %1$d MB)</string>
 </resources>

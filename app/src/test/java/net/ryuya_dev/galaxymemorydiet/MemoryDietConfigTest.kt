@@ -19,6 +19,7 @@ class MemoryDietConfigTest {
         assertTrue(cfg.vmPageClusterZero)
         assertTrue(cfg.thpMadvise)
         assertEquals(0, cfg.maxCachedProcesses)
+        assertEquals(0L, cfg.maxEmptyTimeMillis)
         assertTrue(cfg.disableBgTracing)
         assertFalse(cfg.ramOnlyZram)
     }
@@ -85,6 +86,32 @@ class MemoryDietConfigTest {
     }
 
     @Test
+    fun emptyTime_roundTripsPresetsCustomValuesAndLongBoundaries() {
+        for (millis in listOf(
+            0L, 1L, 1_800_000L, 21_600_000L, 86_400_000L, 172_800_000L, 604_800_000L,
+            2_147_483_648L, 3_599_999_999L, 3_600_000_000L,
+        )) {
+            val config = MemoryDietConfig.parse(" max_empty_time_millis = 000$millis # 手動設定")
+            assertEquals(millis, config.maxEmptyTimeMillis)
+            assertTrue("max_empty_time_millis=$millis" in config.serialize().lines())
+            assertEquals(config, MemoryDietConfig.parse(config.serialize()))
+        }
+    }
+
+    @Test
+    fun emptyTime_missingMalformedOrOutOfRangeUsesStock() {
+        assertEquals(0L, MemoryDietConfig.parse("max_cached_processes=64").maxEmptyTimeMillis)
+        for (raw in listOf("", "-1", "+1", "1.5", "1 2", "12=", "86400000ms", "3600000001", "9".repeat(30))) {
+            assertEquals(raw, 0L, MemoryDietConfig.parse("max_empty_time_millis=$raw").maxEmptyTimeMillis)
+        }
+        for (millis in listOf(Long.MIN_VALUE, -1L, 3_600_000_001L, Long.MAX_VALUE)) {
+            val config = MemoryDietConfig(maxEmptyTimeMillis = millis)
+            assertEquals(0L, config.normalized().maxEmptyTimeMillis)
+            assertTrue("max_empty_time_millis=0" in config.serialize().lines())
+        }
+    }
+
+    @Test
     fun serializeAndParse_roundTripIsExact() {
         val original =
             MemoryDietConfig(
@@ -94,6 +121,7 @@ class MemoryDietConfigTest {
                 vmPageClusterZero = false,
                 thpMadvise = true,
                 maxCachedProcesses = 0,
+                maxEmptyTimeMillis = 172_800_000L,
                 disableBgTracing = false,
                 ramOnlyZram = true,
             )

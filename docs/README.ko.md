@@ -16,11 +16,11 @@ Samsung Galaxy / One UI(Android 17 / API 37 이상) 환경에서 **기능을 줄
 
 ## 모듈을 삭제하기 전에
 
-1. 기기 부팅 후 Galaxy Memory Diet 적용 로그 아래의 **삭제 전 캐시 상한 및 트레이스 복원**을 누르세요. 이미 삭제가 예약되어 있다면 Root 관리 앱에서 예약을 취소한 뒤 Galaxy Memory Diet에서 **새로고침**을 누릅니다.
-2. 캐시 상한 덮어쓰기 해제와 다음 부팅 시 트레이스 활성화 확인 메시지를 기다립니다. 앱은 `device_config`와 `persist.traced.enable`을 다시 읽어 적용 로그에 기록합니다. 복원에 실패하면 로그를 확인하고 삭제 전에 재시도하세요.
+1. 기기 부팅 후 Galaxy Memory Diet 적용 로그 아래의 **제거 전 영구 설정 복원**을 누르세요. 이미 삭제가 예약되어 있다면 Root 관리 앱에서 예약을 취소한 뒤 Galaxy Memory Diet에서 **새로고침**을 누릅니다.
+2. 캐시 상한 및 빈 프로세스 유지 시간 덮어쓰기 해제와 다음 부팅 시 트레이스 활성화 확인 메시지를 기다립니다. 앱은 `device_config`와 `persist.traced.enable`을 다시 읽어 적용 로그에 기록합니다. 복원에 실패하면 로그를 확인하고 삭제 전에 재시도하세요.
 3. Root 관리 앱에서 모듈을 삭제하고 재부팅합니다. VM·THP 등의 임시 설정은 재부팅 시 기본값으로 초기화됩니다.
 
-부팅 초기에 실행되는 `uninstall.sh`는 설정 파일과 마이그레이션 기록만 삭제합니다. 복원 단계를 생략하면 캐시 상한과 트레이스 영구 설정이 남을 수 있습니다.
+부팅 초기에 실행되는 `uninstall.sh`는 설정 파일과 마이그레이션 기록만 삭제합니다. 복원 단계를 생략하면 캐시 상한, 빈 프로세스 유지 시간 및 트레이스 영구 설정이 남을 수 있습니다.
 
 ## 주요 기능
 
@@ -40,10 +40,14 @@ Samsung Galaxy / One UI(Android 17 / API 37 이상) 환경에서 **기능을 줄
   - 기본값은 **순정(권장)**(`max_cached_processes=0`)으로, 덮어쓰기를 해제해 One UI 자동 관리에 맡깁니다. 수동으로 `64`, `96`, `128`, `256`을 선택할 수 있습니다.
   - 구버전에서의 첫 업데이트 시 저장 값이 예전 기본값 `48`이면 `0`으로 마이그레이션하고, 이후 업데이트에서는 수동 설정을 유지합니다.
   - One UI 9 DHA로 인한 프로세스 종료·재시작 반복을 막기 위해 반영 후 `CUR_MAX_EMPTY_PROCESSES < 8`이 감지되면 순정으로 복원합니다. 4회 확인에서도 반영이 확인되지 않으면 덮어쓰기 해제를 시도하고 `last_apply.log`에 실패로 기록합니다.
+- **빈 프로세스 유지 시간** (v1.0.14)
+  - 기본값(`max_empty_time_millis=0`)은 `activity_manager` 재정의를 삭제하고 One UI에 맡깁니다. 30분, 6시간, 1일, **2일(권장)**, 7일 중 선택할 수 있습니다. 시간을 줄이면 빈 프로세스가 ZRAM을 점유하는 시간이 짧아지지만 앱이 더 자주 다시 로드될 수 있습니다.
+  - 선택한 값은 `/data/adb/galaxy_memory_diet/config.conf`에 저장되며 부팅 시 다시 적용됩니다. 허용 범위는 `0`~`3600000000` ms이고 2일은 `max_empty_time_millis=172800000`입니다. 상태 카드에는 현재 값이 표시됩니다. One UI 9에서 확인된 기본값은 `41.7d`, 2일은 `2d`로 표시됩니다.
 - **상시 Perfetto / atrace 중지**
   - 백그라운드 `traced` / `traced_probes`를 중지하고 `debug.atrace.tags.enableflags`를 0으로 설정해 상주 메모리를 약 70 MB 절약하고 프레임당 추적 부하를 줄입니다.
-- **원탭 Slab 회수 및 적용 로그 보기**
-  - 관리 앱에서 dentry/inode Slab만 안전하게 회수(`drop_caches=2`)하고 해제된 메모리와 최근 적용 로그를 확인합니다.
+- **Slab 및 ZRAM 회수** (v1.0.14)
+  - dentry/inode Slab 회수(`drop_caches=2`) 후 지원 기기에서는 `/sys/block/zram0/compact`에 `1`을 써서 zsmalloc 단편화를 해소합니다. 스왑된 앱을 종료하거나 ZRAM 용량, 캐시 상한, `vm.swappiness`를 변경하지 않습니다.
+  - `mm_stat`의 세 번째 필드(`mem_used_total`)가 감소하면 Slab과 ZRAM 회수량을 각각 표시합니다. S26 Ultra에서 약 500 MB를 회수한 사례가 있으며 실제 회수량은 단편화 상태에 따라 달라집니다. 미지원 기기에서는 Slab만 회수합니다.
 - **Material 3 및 Material You**
   - 앱 내 **Material You** 스위치로 배경화면 기반 Dynamic Color(켜짐)와 기본 블루 테마(꺼짐)를 즉시 전환할 수 있습니다.
 - **전체 화면 라이선스 화면**
@@ -70,7 +74,7 @@ Android 13 이상 OS의 앱별 언어 설정(**설정 → 애플리케이션 →
 Android SDK 37.2, Build Tools 37.0.0, JDK 17 이상 및 `PATH`에 `python3`(APK 빌드 시 내장 ZIP 생성용)가 필요합니다.
 
 ```bash
-./gradlew testDebugUnitTest lintDebug assembleRelease --no-daemon
+./gradlew --no-daemon -Dkotlin.compiler.execution.strategy=in-process :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 python3 scripts/build-zip.py
 ```
 

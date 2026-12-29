@@ -16,11 +16,11 @@ Normalmente no es necesario reiniciar ni instalar un ZIP aparte. Si prefieres in
 
 ## Antes de eliminar el módulo
 
-1. Tras iniciar Android, toca **Restaurar límite de caché y rastreo antes de eliminar** debajo del registro en Galaxy Memory Diet. Si la eliminación ya está programada, cancélala en tu gestor de root y toca **Actualizar** en la app.
-2. Espera la confirmación de que se eliminó el límite de caché y se reactivó el rastreo para el próximo arranque. La app vuelve a leer `device_config` y `persist.traced.enable` y guarda el resultado en el registro. Si falla la comprobación, reinténtalo antes de eliminar.
+1. Tras iniciar Android, toca **Restaurar ajustes persistentes antes de eliminar** debajo del registro en Galaxy Memory Diet. Si la eliminación ya está programada, cancélala en tu gestor de root y toca **Actualizar** en la app.
+2. Espera la confirmación de que se restablecieron el límite de caché y el tiempo de retención de procesos vacíos y se reactivó el rastreo para el próximo arranque. La app vuelve a leer `device_config` y `persist.traced.enable` y guarda el resultado en el registro. Si falla la comprobación, reinténtalo antes de eliminar.
 3. Elimina el módulo en tu gestor de root y reinicia el dispositivo. Los ajustes temporales de VM y THP vuelven a sus valores predeterminados al iniciar.
 
-En el arranque temprano, `uninstall.sh` solo borra el archivo de configuración y la marca de migración. Omitir la restauración puede dejar activas las modificaciones persistentes de caché y rastreo.
+En el arranque temprano, `uninstall.sh` solo borra el archivo de configuración y la marca de migración. Omitir la restauración puede dejar activas las modificaciones persistentes del límite de caché, del tiempo de retención y del rastreo.
 
 ## Funciones principales
 
@@ -40,10 +40,14 @@ En el arranque temprano, `uninstall.sh` solo borra el archivo de configuración 
   - Por defecto usa **Original (Recomendado)** (`max_cached_processes=0`), eliminando la sobreescritura para que One UI lo gestione automáticamente. Opciones manuales: `64`, `96`, `128` y `256`.
   - Al actualizar por primera vez desde una versión anterior, migra únicamente el antiguo valor predeterminado `48` a `0`; conserva los ajustes manuales en actualizaciones posteriores.
   - Para evitar cierres y reinicios repetidos por DHA en One UI 9, restaura el comportamiento original si detecta `CUR_MAX_EMPTY_PROCESSES < 8` al aplicarse el límite. Si cuatro comprobaciones no confirman el cambio, limpia la sobreescritura y lo registra en `last_apply.log`.
+- **Retención de procesos vacíos** (v1.0.14)
+  - **Original** (`max_empty_time_millis=0`) elimina el ajuste personalizado de `activity_manager` y deja que One UI decida el plazo. Puedes elegir 30 minutos, 6 horas, 1 día, **2 días (recomendado)** o 7 días. Un plazo más corto reduce el tiempo que los procesos vacíos ocupan ZRAM, aunque las apps podrían recargarse con más frecuencia.
+  - El módulo guarda la selección en `/data/adb/galaxy_memory_diet/config.conf` y la vuelve a aplicar al arrancar. Admite valores de `0` a `3600000000` ms. Para dos días, usa `max_empty_time_millis=172800000`. La tarjeta de estado muestra el valor actual, por ejemplo `41.7d` para el valor original observado en One UI 9 o `2d` para dos días.
 - **Detener Perfetto / atrace siempre activos**
   - Detiene `traced` / `traced_probes` en segundo plano y ajusta `debug.atrace.tags.enableflags` a 0, ahorrando unos 70 MB de memoria residente y reduciendo la sobrecarga por fotograma.
-- **Reclamación de Slab en un toque y registros**
-  - Libera de forma segura la caché Slab de dentry/inode (`drop_caches=2`) desde la app y muestra la memoria liberada y el registro reciente.
+- **Liberar Slab y ZRAM** (v1.0.14)
+  - Tras liberar las cachés Slab de dentry e inode (`drop_caches=2`), el módulo escribe `1` en `/sys/block/zram0/compact` en los dispositivos compatibles. Así compacta las páginas de zsmalloc sin cerrar las apps en el área de intercambio ni cambiar la capacidad de ZRAM, el límite de caché o `vm.swappiness`.
+  - Si disminuye el tercer campo de `mm_stat` (`mem_used_total`), la app muestra por separado la memoria liberada de Slab y ZRAM. En una prueba con el S26 Ultra se recuperaron unos 500 MB. El resultado depende de la fragmentación. En dispositivos sin soporte para la compactación se sigue liberando Slab.
 - **Material 3 y Material You**
   - El interruptor **Material You** alterna al instante entre Dynamic Color basado en el fondo de pantalla y el tema azul predeterminado.
 - **Licencias a pantalla completa**
@@ -70,7 +74,7 @@ Puedes cambiar el idioma de forma independiente mediante los ajustes de idioma p
 Requiere Android SDK 37.2, Build Tools 37.0.0, JDK 17+ y `python3` en `PATH` (usado para generar el ZIP integrado durante la compilación del APK).
 
 ```bash
-./gradlew testDebugUnitTest lintDebug assembleRelease --no-daemon
+./gradlew --no-daemon -Dkotlin.compiler.execution.strategy=in-process :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 python3 scripts/build-zip.py
 ```
 

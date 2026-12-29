@@ -41,9 +41,9 @@
     <string name="label_zram">ZRAM (алгоритм / сжатие / физ. объём)</string>
     <string name="label_slab">Slab / PageTables / THP</string>
     <string name="label_vm">VM (swappiness / vfs / page-cluster)</string>
-    <string name="label_cached_trace">Лимит кэша / фон. Perfetto</string>
-    <string name="cached_empty_trace">%1$s (empty %2$s) / %3$s</string>
-    <string name="cached_trace">%1$s / %2$s</string>
+    <string name="label_cached_trace">Лимит кэша / Время хранения пустых процессов / Perfetto</string>
+    <string name="cached_empty_trace">%1$s (пустых %2$s) / %3$s / %4$s</string>
+    <string name="cached_trace">%1$s / %2$s / %3$s</string>
     <string name="value_unknown">—</string>
     <string name="value_not_installed">Не установлен</string>
     <string name="value_disabled">Отключён</string>
@@ -66,6 +66,15 @@
     <string name="label_max_cached">Лимит кэшированных процессов (рекомендуется авто)</string>
     <string name="cached_stock">Стандарт (рекомендуется)</string>
 
+    <string name="label_empty_time">Время хранения пустых процессов (max_empty_time_millis)</string>
+    <string name="empty_time_desc">По умолчанию время задаёт One UI. Чем оно короче, тем раньше система завершает пустые процессы и тем чаще приложения могут загружаться заново.</string>
+    <string name="empty_time_stock">По умолчанию</string>
+    <string name="empty_time_30m">30 мин</string>
+    <string name="empty_time_6h">6 часов</string>
+    <string name="empty_time_1d">1 день</string>
+    <string name="empty_time_2d">2 дня (рекомендуется)</string>
+    <string name="empty_time_7d">7 дней</string>
+
     <string name="section_toggles_title">Отдельные оптимизации</string>
     <string name="section_toggles_desc">Безопасные параметры ядра без урезания функций. Применяются сразу и сохраняются после перезагрузки.</string>
     <string name="feat_thp_title">Ограничить THP режимом madvise</string>
@@ -81,11 +90,13 @@
     <string name="log_empty">Журнал применения пока пуст.</string>
 
     <string name="btn_reapply">Применить снова</string>
-    <string name="btn_drop_slab">Очистить Slab</string>
-    <string name="btn_restore">Восстановить кэш и трассировку перед удалением</string>
+    <string name="btn_drop_slab">Освободить Slab и ZRAM</string>
+    <string name="btn_drop_slab_legacy">Очистить Slab</string>
+    <string name="btn_restore">Восстановить настройки перед удалением</string>
     <string name="footer_safety_note">Перед удалением модуля восстановите постоянные настройки кнопкой под журналом.</string>
     <string name="msg_restoring">Восстановление постоянных настроек…</string>
-    <string name="msg_restored">Подтверждено снятие лимита кэша и включение трассировки при следующей загрузке. Удалите модуль и перезагрузите устройство.</string>
+    <string name="msg_restored">Лимит кэша и время хранения сброшены. Трассировка включится при следующей загрузке. Удалите модуль и перезагрузите устройство.</string>
+    <string name="msg_restored_legacy">Подтверждено снятие лимита кэша и включение трассировки при следующей загрузке. Удалите модуль и перезагрузите устройство.</string>
     <string name="msg_restore_failed">Не удалось подтвердить восстановление. Проверьте журнал и повторите попытку перед удалением.</string>
     <string name="msg_module_apply_failed">Модуль установлен, но не удалось применить настройки. %1$s</string>
 
@@ -97,10 +108,13 @@
     <string name="msg_zram_failed">Не удалось переключить ZRAM. Проверьте результат восстановления в журнале.</string>
     <string name="msg_zram_unknown">Не удалось подтвердить результат настройки ZRAM.</string>
     <string name="msg_apply_timeout">Время ожидания применения истекло. Подождите немного и обновите состояние.</string>
+    <string name="msg_empty_time_failed">Не удалось задать время хранения пустых процессов.</string>
     <string name="msg_cache_failed">Не удалось проверить лимит кэшированных процессов.</string>
     <string name="msg_cached_reverted">Восстановлен стандартный лимит, так как предел пустых процессов опустился ниже 8.</string>
     <string name="msg_apply_failed">Ошибка применения: %1$s</string>
-    <string name="msg_dropping_slab">Очистка неиспользуемых кэшей Slab (dentry/inode)…</string>
-    <string name="msg_slab_freed">Освобождено %1$d МБ Slab (текущий Slab: %2$d МБ)</string>
+    <string name="msg_dropping_slab">Очистка Slab и уплотнение ZRAM…</string>
+    <string name="msg_dropping_slab_legacy">Очистка неиспользуемых кэшей Slab (dentry/inode)…</string>
+    <string name="msg_slab_zram_freed">Освобождено %1$s в Slab и %2$s за счёт уплотнения ZRAM.</string>
+    <string name="msg_slab_freed">Освобождено %1$s Slab (текущий Slab: %2$d МБ)</string>
     <string name="msg_slab_no_change">Избыточного кэша Slab для очистки нет (текущий Slab: %1$d МБ)</string>
 </resources>

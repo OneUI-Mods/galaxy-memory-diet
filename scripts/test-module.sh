@@ -16,9 +16,13 @@ log="$module/last_apply.log"
 mkdir -p "$module" "$update" "$config_dir" "$zram" "$sandbox/proc" "$sandbox/bin"
 for script in module/*.sh; do
     # sysfs の書き込み失敗を模擬する。書き戻し先だけは復旧時も失敗させる。
-    sed -e "s|/data/adb/|$sandbox/data/adb/|g" -e "s|/sys/|$sandbox/sys/|g" \
+    sed -e "s|/data/adb/|$sandbox/data/adb/|g" \
+        -e "s|/sys/block/|$sandbox/sys/block/|g" -e "s|/sys/kernel/|$sandbox/sys/kernel/|g" \
         -e "s|^ZRAM_DEVICE=/dev/|ZRAM_DEVICE=$sandbox/dev/|" \
         -e "s|/system/bin/|$sandbox/bin/|g" -e "s|/proc/|$sandbox/proc/|g" \
+        -e '/^        echo 1 > "\$ZRAM_DIR\/compact"/a\
+        if [ -f "$sandbox/after_stat" ]; then mv "$sandbox/after_stat" "$ZRAM_DIR/mm_stat"; fi
+' \
         -e '/^write_zram() {/a\
     if [ "$1" = "$failure" ] && { [ "$1" = backing_dev ] || [ ! -f "$sandbox/failed" ]; }; then touch "$sandbox/failed"; set -- "missing/$1" "$2"; fi
 ' "$script" > "$module/${script##*/}"
@@ -53,10 +57,21 @@ case "$name" in
     setprop)
         if [ "$failure" != property ]; then echo "$2" > "$sandbox/property"; fi ;;
     device_config)
+        case "$3" in
+            max_cached_processes) setting="$sandbox/cache" ;;
+            max_empty_time_millis) setting="$sandbox/empty_time" ;;
+            *) exit 1 ;;
+        esac
         case "$1" in
-            get) cat "$sandbox/cache" ;;
-            delete) if [ "$failure" != delete ]; then echo null > "$sandbox/cache"; fi ;;
-            put) echo "$4" > "$sandbox/cache" ;;
+            get) cat "$setting" ;;
+            delete)
+                if [ "$failure" = delete ] || { [ "$failure" = empty_delete ] && [ "$3" = max_empty_time_millis ]; }; then
+                    exit 0
+                fi
+                echo null > "$setting" ;;
+            put)
+                if [ "$failure" = empty_put ] && [ "$3" = max_empty_time_millis ]; then exit 1; fi
+                echo "$4" > "$setting" ;;
         esac ;;
     dumpsys)
         if [ "$failure" = stale ] || [ ! -f "$sandbox/sampled" ]; then
@@ -92,6 +107,7 @@ reset_mock() {
     rm -f "$sandbox/failed" "$sandbox/sampled" "$log" "$module/early_zram.log"
     : > "$sandbox/calls"
     echo null > "$sandbox/cache"
+    echo null > "$sandbox/empty_time"
     echo 0 > "$sandbox/property"
     echo '[lz4] lzo-rle zstd' > "$zram/comp_algorithm"
     echo 12884901888 > "$zram/disksize"
@@ -131,6 +147,94 @@ printf ' zram_algo = lzo-rle # コメント\r\nvm_swappiness=0080\r\nvm_vfs_cach
     [ "$zram_algo $vm_swappiness $vm_vfs_cache_pressure $vm_page_cluster_zero $thp_madvise $max_cached_processes $disable_bg_tracing $ram_only_zram" = "lzo-rle 80 150 0 0 64 0 1" ]
 ) || fail "組み込み設定パーサ"
 echo "設定パーサと改行なしの最終行を確認"
+
+(
+    . "$module/common.sh"
+    PATH=/missing
+    for value in 0 1 172800000 2147483648 3599999999 3600000000; do
+        printf ' max_empty_time_millis = 000%s # test' "$value" > "$CONF_FILE"
+        read_config
+        [ "$max_empty_time_millis" = "$value" ] || exit 1
+    done
+    for value in '' +1 -1 1.5 18x '1 2' '12=' 3600000001 4294967296 10000000000 99999999999999999999; do
+        printf 'max_empty_time_millis=%s' "$value" > "$CONF_FILE"
+        read_config
+        [ "$max_empty_time_millis" = 0 ] || exit 1
+    done
+) || fail "空プロセス保持時間の境界値"
+
+reset_mock
+mkdir -p "$sandbox/proc/sys/vm"
+echo 'Slab: 4096 kB' >> "$sandbox/proc/meminfo"
+echo '777 888 5368709120' > "$zram/mm_stat"
+echo '777 888 4844421120' > "$sandbox/after_stat"
+touch "$zram/compact"
+run_module "$module/apply.sh" drop-slab || fail "Slab・ZRAM 回収"
+contains "$sandbox/proc/sys/vm/drop_caches" 2
+contains "$zram/compact" 1
+contains "$sandbox/output" 'SLAB_AFTER_KB=4096'
+contains "$sandbox/output" 'AVAIL_BEFORE_KB=8000000'
+contains "$sandbox/output" 'ZRAM_BEFORE_KB=5242880'
+contains "$sandbox/output" 'ZRAM_AFTER_KB=4730880'
+contains "$sandbox/output" 'ZRAM_FREED_KB=512000'
+echo '777 888 2048' > "$zram/mm_stat"
+echo '777 888 1025' > "$sandbox/after_stat"
+run_module "$module/apply.sh" drop-slab || fail "ZRAM のバイト差"
+contains "$sandbox/output" 'ZRAM_FREED_KB=0'
+echo '777 888 0' > "$sandbox/after_stat"
+run_module "$module/apply.sh" drop-slab || fail "ZRAM 使用量がゼロに減少"
+contains "$sandbox/output" 'ZRAM_FREED_KB=1'
+echo '777 888 5368709120' > "$sandbox/after_stat"
+run_module "$module/apply.sh" drop-slab || fail "ZRAM 使用量増加"
+contains "$sandbox/output" 'ZRAM_FREED_KB=0'
+echo '777 888 unreadable' > "$sandbox/after_stat"
+run_module "$module/apply.sh" drop-slab || fail "ZRAM 回収後の計測失敗"
+contains "$sandbox/output" 'ZRAM_AFTER_KB=0'
+contains "$sandbox/output" 'ZRAM_FREED_KB=0'
+rm "$zram/compact"
+mkdir "$zram/compact"
+run_module "$module/apply.sh" drop-slab || fail "compact 書き込み不可"
+rmdir "$zram/compact"
+mv "$zram" "$sandbox/no_zram"
+run_module "$module/apply.sh" drop-slab || fail "ZRAM 非搭載"
+mv "$sandbox/no_zram" "$zram"
+contains "$sandbox/output" 'ZRAM_BEFORE_KB=0'
+contains "$sandbox/output" 'ZRAM_FREED_KB=0'
+[ ! -s "$sandbox/calls" ] || fail "回収時に他の設定を変更"
+echo "Slab・ZRAM の回収量と ZRAM 非搭載時の動作を確認"
+
+reset_mock
+printf 'zram_algo=keep\nmax_empty_time_millis=0172800000' | run_module "$module/apply.sh" test save || fail "保持時間の保存"
+contains "$sandbox/empty_time" 172800000
+contains "$log" 'max_empty_time_millis: 172800000'
+contains "$sandbox/output" 'EMPTY_TIME_RESULT=APPLIED'
+echo null > "$sandbox/empty_time"
+run_module "$module/service.sh" || fail "保持時間の起動時再適用"
+contains "$sandbox/empty_time" 172800000
+failure=empty_delete
+expect_failure "$module/apply.sh" restore-stock
+contains "$sandbox/output" 'EMPTY_TIME_RESULT=FAILED'
+contains "$log" 'max_empty_time_millis: failed'
+contains "$config" 'max_empty_time_millis=0'
+failure=
+run_module "$module/apply.sh" restore-stock || fail "保持時間の復元"
+contains "$sandbox/empty_time" null
+contains "$log" 'max_empty_time_millis: stock'
+printf 'zram_algo=keep\nmax_empty_time_millis=3600000000' > "$config"
+failure=empty_put
+: > "$sandbox/calls"
+expect_failure "$module/apply.sh"
+[ "$(grep -c '^device_config put activity_manager max_empty_time_millis 3600000000$' "$sandbox/calls")" = 5 ] || fail "保持時間の試行回数"
+contains "$sandbox/output" 'EMPTY_TIME_RESULT=FAILED'
+contains "$sandbox/output" 'CACHE_RESULT=APPLIED'
+failure=
+rm "$config"
+echo 3600000000 > "$sandbox/empty_time"
+run_module "$module/apply.sh" restore-stock || fail "設定ファイルなしの復元"
+contains "$config" 'max_empty_time_millis=0'
+contains "$sandbox/empty_time" null
+no_swapoff
+echo "保持時間の保存・再試行・削除後の読み戻しを確認"
 
 for script in apply.sh post-fs-data.sh; do
     result_log="$module/early_zram.log"
@@ -269,6 +373,7 @@ printf 'zram_algo=keep\nmax_cached_processes=64' | run_module "$module/apply.sh"
 contains "$sandbox/output" 'ZRAM_RESULT=UNCHANGED'
 failure=delete
 expect_failure "$module/apply.sh" restore-stock
+echo 0 > "$sandbox/property"
 failure=property
 expect_failure "$module/apply.sh" restore-stock
 failure=
@@ -276,6 +381,7 @@ run_module "$module/apply.sh" restore-stock || fail "削除前の復元"
 contains "$log" 'restore-stock: exit=0'
 contains "$config" 'disable_bg_tracing=0'
 contains "$config" 'max_cached_processes=0'
+contains "$config" 'max_empty_time_millis=0'
 : > "$sandbox/calls"
 run_module "$module/uninstall.sh" || fail "削除"
 [ ! -e "$config" ] && [ ! -s "$sandbox/calls" ] || fail "削除時のサービス呼び出し"

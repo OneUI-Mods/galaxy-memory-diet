@@ -16,11 +16,11 @@ You normally won’t need to reboot or install a separate ZIP. If you prefer man
 
 ## Before removing the module
 
-1. After Android has started, tap **Restore cache and tracing before removal** below the log in Galaxy Memory Diet. If removal is already pending, cancel it in your root manager and tap **Refresh** in Galaxy Memory Diet.
-2. Wait for confirmation that the cache override was cleared and tracing was enabled for the next boot. The app reads back `device_config` and `persist.traced.enable` and logs the result. If verification fails, check the log and retry before removing the module.
+1. After Android has started, tap **Restore persistent settings before removal** below the log in Galaxy Memory Diet. If removal is already pending, cancel it in your root manager and tap **Refresh** in Galaxy Memory Diet.
+2. Wait for confirmation that the cache cap and empty process retention overrides were cleared and tracing was enabled for the next boot. The app reads back `device_config` and `persist.traced.enable` and logs the result. If verification fails, check the log and retry before removing the module.
 3. Remove the module in your root manager and reboot. The device initializes temporary VM and THP settings at boot.
 
-During early boot, `uninstall.sh` only removes the configuration file and migration marker. Skipping the restore step may leave the cache and tracing overrides in place.
+During early boot, `uninstall.sh` only removes the configuration file and migration marker. Skipping the restore step may leave the cache cap, retention and tracing overrides in place.
 
 ## Features
 
@@ -40,10 +40,14 @@ During early boot, `uninstall.sh` only removes the configuration file and migrat
   - The default is **Stock (Recommended)** (`max_cached_processes=0`). This clears the override so One UI manages the cap automatically. Manual choices are `64`, `96`, `128`, and `256`.
   - On the first upgrade from an older version, the installer changes the saved cap to `0` only if it matches the old default of `48`. Later updates preserve manual settings.
   - To prevent repeated process kills and restarts under One UI 9 DHA, the module restores stock behavior if it detects `CUR_MAX_EMPTY_PROCESSES < 8` once the requested cap takes effect. If four checks cannot confirm the new limits, it tries to clear the override and logs the failure in `last_apply.log`. The saved cap is checked again on the next apply.
+- **Empty process retention** (v1.0.14)
+  - **Stock** (`max_empty_time_millis=0`) clears the `activity_manager` override and lets One UI decide. Choose 30 minutes, 6 hours, 1 day, **2 days (recommended)** or 7 days. Shorter times can reduce the time unused empty processes occupy ZRAM, but apps may reload more often.
+  - The module saves the selection in `/data/adb/galaxy_memory_diet/config.conf` and reapplies it at boot. Valid values range from `0` to `3600000000` ms. Use `max_empty_time_millis=172800000` for two days. The status card shows the current value, for example `41.7d` for the stock value observed on One UI 9 or `2d` for two days.
 - **Stop always-on Perfetto / atrace**
   - Stops background `traced` / `traced_probes` and sets `debug.atrace.tags.enableflags` to 0. This saves about 70 MB of resident memory and reduces per-frame tracing overhead.
-- **One-tap Slab reclaim & apply logs**
-  - Safely reclaims kernel dentry/inode Slab caches (`drop_caches=2`) from the app and shows freed memory and recent apply logs.
+- **Reclaim Slab & ZRAM** (v1.0.14)
+  - After reclaiming dentry and inode Slab caches (`drop_caches=2`), the module writes `1` to `/sys/block/zram0/compact` where supported. This compacts fragmented zsmalloc pages without closing swapped apps or changing ZRAM capacity, the cache cap or `vm.swappiness`.
+  - If the third field of `mm_stat` (`mem_used_total`) decreases, the app shows the Slab and ZRAM savings separately. One S26 Ultra test recovered about 500 MB. Results depend on fragmentation. Devices without compaction support still reclaim Slab.
 - **Material 3 and Material You**
   - Use the in-app **Material You** switch to instantly toggle between wallpaper-based Dynamic Color (on) and the default blue theme (off).
 - **Full-screen licenses**
@@ -70,7 +74,7 @@ You can choose a language per app using Android 13+ system settings (**Settings 
 Requires Android SDK 37.2, Build Tools 37.0.0, JDK 17 or later, and `python3` on your `PATH` (used to generate the bundled ZIP during the APK build).
 
 ```bash
-./gradlew testDebugUnitTest lintDebug assembleRelease --no-daemon
+./gradlew --no-daemon -Dkotlin.compiler.execution.strategy=in-process :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 python3 scripts/build-zip.py
 ```
 

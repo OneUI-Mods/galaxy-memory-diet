@@ -16,11 +16,11 @@
 
 ## 卸载模块之前
 
-1. 开机后，在 Galaxy Memory Diet 应用日志下方点击**卸载前恢复缓存上限与追踪**。若已预约卸载，请先在 Root 管理应用中取消预约，再在 Galaxy Memory Diet 中点击**刷新**。
-2. 等待提示确认已清除缓存上限覆盖并在下次启动时恢复追踪。应用会回读 `device_config` 与 `persist.traced.enable` 并将结果记录到应用日志。若校验失败，请查看日志并在卸载前重试。
+1. 开机后，在 Galaxy Memory Diet 应用日志下方点击**卸载前恢复持久化设置**。若已预约卸载，请先在 Root 管理应用中取消预约，再在 Galaxy Memory Diet 中点击**刷新**。
+2. 等待提示确认已清除缓存上限和空进程保留时间的覆盖设置并在下次启动时恢复追踪。应用会回读 `device_config` 与 `persist.traced.enable` 并将结果记录到应用日志。若校验失败，请查看日志并在卸载前重试。
 3. 在 Root 管理应用中删除模块并重启设备。VM、THP 等临时参数会在重启后恢复默认。
 
-开机早期运行的 `uninstall.sh` 仅清理配置文件和迁移标记。若跳过恢复步骤，缓存上限和追踪的持久化覆盖可能会残留。
+开机早期运行的 `uninstall.sh` 仅清理配置文件和迁移标记。若跳过恢复步骤，缓存上限、空进程保留时间和追踪的持久化覆盖可能会残留。
 
 ## 主要功能
 
@@ -40,10 +40,14 @@
   - 默认为**系统默认（推荐）**（`max_cached_processes=0`），清除覆盖并交由 One UI 自动管理；手动可选 `64`、`96`、`128`、`256`。
   - 从旧版首次升级时，仅当原保存值为旧默认值 `48` 时迁移为 `0`，后续更新保留手动设定。
   - 为防止 One UI 9 DHA 引发进程反复被杀与重启，新上限生效后若检测到 `CUR_MAX_EMPTY_PROCESSES < 8` 会自动回退为系统默认；连续 4 次检测未确认生效时同样尝试清除覆盖并记录到 `last_apply.log`。
+- **空进程保留时间** (v1.0.14)
+  - 选择“默认”（`max_empty_time_millis=0`）会清除 `activity_manager` 的覆盖设置，交由 One UI 管理。可选 30 分钟、6 小时、1 天、**2 天（推荐）**或 7 天。缩短时间能减少闲置空进程占用 ZRAM 的时间，但应用可能更常重新加载。
+  - 设置保存在 `/data/adb/galaxy_memory_diet/config.conf` 中，开机时会重新应用。取值范围为 `0` 至 `3600000000` 毫秒。2 天对应 `max_empty_time_millis=172800000`。状态卡显示当前生效值，例如 One UI 9 测试机的默认值显示为 `41.7d`，2 天显示为 `2d`。
 - **停止常驻 Perfetto / atrace**
   - 停止后台 `traced` / `traced_probes` 并将 `debug.atrace.tags.enableflags` 设为 0，可节省约 70 MB 常驻内存并降低每帧追踪开销。
-- **一键 Slab 回收与日志查看**
-  - 可在应用内安全回收 dentry / inode Slab 缓存（`drop_caches=2`），并查看释放量与最近的应用日志。
+- **回收 Slab 和 ZRAM** (v1.0.14)
+  - 回收 dentry / inode Slab 缓存（`drop_caches=2`）后，支持此功能的设备会向 `/sys/block/zram0/compact` 写入 `1`，整理 zsmalloc 碎片。此操作不会结束已换出的应用，也不会更改 ZRAM 容量、缓存上限或 `vm.swappiness`。
+  - 当 `mm_stat` 第三个字段（`mem_used_total`）减小时，应用会分别显示 Slab 和 ZRAM 的释放量。S26 Ultra 的一次测试释放了约 500 MB，实际效果取决于碎片情况。不支持整理的设备仍可回收 Slab。
 - **Material 3 与 Material You**
   - 通过应用内的 **Material You** 开关，在跟随壁纸的动态配色（开）与默认蓝色主题（关）之间即时切换。
 - **全屏许可协议界面**
@@ -70,7 +74,7 @@
 需要 Android SDK 37.2、Build Tools 37.0.0、JDK 17 及以上，并将 `python3` 加入 `PATH`（APK 构建期间用于生成内置 ZIP）。
 
 ```bash
-./gradlew testDebugUnitTest lintDebug assembleRelease --no-daemon
+./gradlew --no-daemon -Dkotlin.compiler.execution.strategy=in-process :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 python3 scripts/build-zip.py
 ```
 

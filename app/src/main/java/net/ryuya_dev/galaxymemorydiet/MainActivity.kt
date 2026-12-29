@@ -69,6 +69,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var swappinessChipGroup: ChipGroup
     private lateinit var vfsChipGroup: ChipGroup
     private lateinit var cachedChipGroup: ChipGroup
+    private lateinit var emptyTimeChipGroup: ChipGroup
 
     private lateinit var toggleContainer: LinearLayout
     private lateinit var switchThpMadvise: MaterialSwitch
@@ -146,6 +147,7 @@ class MainActivity : AppCompatActivity() {
         swappinessChipGroup = findViewById(R.id.swappinessChipGroup)
         vfsChipGroup = findViewById(R.id.vfsChipGroup)
         cachedChipGroup = findViewById(R.id.cachedChipGroup)
+        emptyTimeChipGroup = findViewById(R.id.emptyTimeChipGroup)
 
         toggleContainer = findViewById(R.id.toggleContainer)
         logText = findViewById(R.id.logText)
@@ -247,6 +249,14 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        emptyTimeChipGroup.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (bindingUi || checkedIds.isEmpty()) return@setOnCheckedStateChangeListener
+            val millis = emptyTimeChoices[checkedIds.first()] ?: return@setOnCheckedStateChangeListener
+            if (millis != currentConfig.maxEmptyTimeMillis) {
+                model.save(currentConfig.copy(maxEmptyTimeMillis = millis), "max-empty-time")
+            }
+        }
+
         switchThpMadvise.setOnCheckedChangeListener { _, isChecked ->
             if (bindingUi || isChecked == currentConfig.thpMadvise) return@setOnCheckedChangeListener
             model.save(currentConfig.copy(thpMadvise = isChecked), "toggle-thp")
@@ -292,8 +302,9 @@ class MainActivity : AppCompatActivity() {
         currentConfig = snapshot.config
         val busy = state.operation != null
         val action = MemoryDietViewModel.moduleAction(snapshot)
+        val legacyModule = snapshot.moduleInstalled && !snapshot.supportsEmptyTime
         val notice = state.notice
-        val message = notice?.let(::noticeMessage)
+        val message = notice?.let { noticeMessage(it, legacyModule) }
         val version = BuildConfig.BUNDLED_MODULE_VERSION_NAME
         val problem = state.error
         when {
@@ -308,7 +319,9 @@ class MainActivity : AppCompatActivity() {
                     Operation.INSTALL -> getString(R.string.status_module_installing, version)
                     Operation.UPDATE -> getString(R.string.status_module_updating, version)
                     Operation.APPLY -> getString(R.string.msg_applying)
-                    Operation.DROP_SLAB -> getString(R.string.msg_dropping_slab)
+                    Operation.DROP_SLAB -> getString(
+                        if (legacyModule) R.string.msg_dropping_slab_legacy else R.string.msg_dropping_slab,
+                    )
                     Operation.RESTORE -> getString(R.string.msg_restoring)
                     else -> getString(R.string.status_loading_msg)
                 }
@@ -371,7 +384,8 @@ class MainActivity : AppCompatActivity() {
         }
         renderMetrics(snapshot)
         renderControls(snapshot)
-        updateControlsEnabled(state.canApply, snapshot.zramSupportedAlgos)
+        dropSlabButton.setText(if (legacyModule) R.string.btn_drop_slab_legacy else R.string.btn_drop_slab)
+        updateControlsEnabled(state.canApply, snapshot)
         logText.text = snapshot.lastApplyLog.ifEmpty { getString(R.string.log_empty) }
         if (notice != null && message != null && model.shouldNotify(notice)) showSnack(message)
     }
@@ -386,7 +400,7 @@ class MainActivity : AppCompatActivity() {
         statusMessage.setText(message)
     }
 
-    private fun noticeMessage(notice: Notice): String =
+    private fun noticeMessage(notice: Notice, legacyModule: Boolean): String =
         when (notice) {
             is Notice.Installed -> {
                 val result = notice.result
@@ -404,15 +418,23 @@ class MainActivity : AppCompatActivity() {
             }
             is Notice.Applied -> applyMessage(notice.result)
             is Notice.Restored -> getString(
-                if (notice.result.isSuccess) R.string.msg_restored else R.string.msg_restore_failed,
+                when {
+                    !notice.result.isSuccess -> R.string.msg_restore_failed
+                    legacyModule -> R.string.msg_restored_legacy
+                    else -> R.string.msg_restored
+                },
             )
             is Notice.Dropped -> {
                 val result = notice.result
-                val freedMb = result.freedKb / 1024L
                 val afterMb = result.afterKb / 1024L
                 when {
                     !result.success -> getString(R.string.msg_apply_failed, result.error)
-                    freedMb > 0L -> getString(R.string.msg_slab_freed, freedMb, afterMb)
+                    result.zramFreedKb > 0L -> getString(
+                        R.string.msg_slab_zram_freed,
+                        formatReclaimedKb(result.freedKb),
+                        formatReclaimedKb(result.zramFreedKb),
+                    )
+                    result.freedKb > 0L -> getString(R.string.msg_slab_freed, formatReclaimedKb(result.freedKb), afterMb)
                     else -> getString(R.string.msg_slab_no_change, afterMb)
                 }
             }
@@ -420,7 +442,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyMessage(result: MemoryDietRepository.ApplyResult): String {
         if (result.command.timedOut) return getString(R.string.msg_apply_timeout)
-        if (!result.command.isSuccess && result.zram != ZramResult.FAILED && !result.cacheFailed) {
+        if (!result.command.isSuccess && result.zram != ZramResult.FAILED && !result.cacheFailed && !result.emptyTimeFailed) {
             return getString(R.string.msg_apply_failed, result.command.errorSummary())
         }
         val zramMessage = when (result.zram) {
@@ -437,6 +459,7 @@ class MainActivity : AppCompatActivity() {
                 result.cacheReverted -> getString(R.string.msg_cached_reverted)
                 else -> null
             },
+            if (result.emptyTimeFailed) getString(R.string.msg_empty_time_failed) else null,
             getString(zramMessage),
         ).joinToString("\n")
     }
@@ -510,13 +533,14 @@ class MainActivity : AppCompatActivity() {
 
         val cachedText = snapshot.liveMaxCached.ifEmpty { unknown }
         val emptyText = snapshot.liveMaxEmpty
+        val emptyTime = snapshot.liveMaxEmptyTimeMillis.toLongOrNull()?.let(::formatEmptyTime) ?: unknown
         val traceRunning = snapshot.liveTracedState.equals("running", ignoreCase = true)
         val traceText = getString(if (traceRunning) R.string.trace_running else R.string.trace_stopped)
         metricCachedTrace.text =
             if (emptyText.isNotEmpty()) {
-                getString(R.string.cached_empty_trace, cachedText, emptyText, traceText)
+                getString(R.string.cached_empty_trace, cachedText, emptyText, emptyTime, traceText)
             } else {
-                getString(R.string.cached_trace, cachedText, traceText)
+                getString(R.string.cached_trace, cachedText, emptyTime, traceText)
             }
     }
 
@@ -537,6 +561,8 @@ class MainActivity : AppCompatActivity() {
             selectChipIfPresent(swappinessChipGroup, swappinessToChipId(cfg.vmSwappiness))
             selectChipIfPresent(vfsChipGroup, vfsPressureToChipId(cfg.vmVfsCachePressure))
             selectChipIfPresent(cachedChipGroup, maxCachedToChipId(cfg.maxCachedProcesses))
+            val emptyTimeId = emptyTimeChoices.entries.firstOrNull { it.value == cfg.maxEmptyTimeMillis }?.key
+            selectChipIfPresent(emptyTimeChipGroup, emptyTimeId ?: View.NO_ID)
 
             switchThpMadvise.isChecked = cfg.thpMadvise
             switchPageClusterZero.isChecked = cfg.vmPageClusterZero
@@ -555,7 +581,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateControlsEnabled(ready: Boolean, supported: Set<String>) {
+    private fun updateControlsEnabled(ready: Boolean, snapshot: MemoryDietRepository.DeviceSnapshot) {
+        val supported = snapshot.zramSupportedAlgos
         chipZramLz4.isEnabled = ready && MemoryDietConfig.supportsZramChoice("lz4", supported)
         chipZramZstd.isEnabled = ready && MemoryDietConfig.supportsZramChoice("zstd", supported)
         chipZramLzo.isEnabled = ready && MemoryDietConfig.supportsZramChoice("lzo", supported)
@@ -566,6 +593,7 @@ class MainActivity : AppCompatActivity() {
         setChipGroupEnabled(swappinessChipGroup, ready)
         setChipGroupEnabled(vfsChipGroup, ready)
         setChipGroupEnabled(cachedChipGroup, ready)
+        setChipGroupEnabled(emptyTimeChipGroup, ready && snapshot.supportsEmptyTime)
 
         switchThpMadvise.isEnabled = ready
         switchPageClusterZero.isEnabled = ready
@@ -608,6 +636,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        private val emptyTimeChoices = mapOf(
+            R.id.chipEmptyStock to 0L,
+            R.id.chipEmpty30m to 1_800_000L,
+            R.id.chipEmpty6h to 21_600_000L,
+            R.id.chipEmpty1d to 86_400_000L,
+            R.id.chipEmpty2d to 172_800_000L,
+            R.id.chipEmpty7d to 604_800_000L,
+        )
+
         private fun swappinessToChipId(value: Int): Int =
             when (value) {
                 40 -> R.id.chipSwap40
@@ -665,3 +702,17 @@ class MainActivity : AppCompatActivity() {
             }
     }
 }
+
+internal fun formatEmptyTime(millis: Long): String {
+    val (unit, suffix) = when {
+        millis >= 86_400_000L -> 86_400_000L to "d"
+        millis >= 3_600_000L -> 3_600_000L to "h"
+        millis >= 60_000L -> 60_000L to "m"
+        millis >= 1_000L -> 1_000L to "s"
+        else -> return "${millis}ms"
+    }
+    return String.format(Locale.US, "%.1f", millis.toDouble() / unit).removeSuffix(".0") + suffix
+}
+
+internal fun formatReclaimedKb(kb: Long): String =
+    if (kb in 1L..1023L) "$kb KB" else "${kb.coerceAtLeast(0L) / 1024L} MB"

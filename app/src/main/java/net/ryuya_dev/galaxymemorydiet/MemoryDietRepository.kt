@@ -24,9 +24,11 @@ class MemoryDietRepository(
         val zram: ZramResult,
         val cacheReverted: Boolean,
         val cacheFailed: Boolean,
+        val emptyTimeFailed: Boolean = false,
     ) {
         val success: Boolean
-            get() = command.isSuccess && !cacheFailed && zram != ZramResult.FAILED && zram != ZramResult.UNKNOWN
+            get() = command.isSuccess && !cacheFailed && !emptyTimeFailed &&
+                zram != ZramResult.FAILED && zram != ZramResult.UNKNOWN
 
         val deferredOrUnsupported: Boolean
             get() = zram == ZramResult.DEFERRED || zram == ZramResult.UNSUPPORTED
@@ -62,10 +64,12 @@ class MemoryDietRepository(
         val lastApplyLog: String,
         val moduleVersionCode: Int = 0,
         val liveMaxEmpty: String = "",
+        val liveMaxEmptyTimeMillis: String = "",
         val moduleRemovalPending: Boolean = false,
         val updateRemovalPending: Boolean = false,
     ) {
         val removalPending: Boolean get() = moduleRemovalPending || updateRemovalPending
+        val supportsEmptyTime: Boolean get() = moduleVersionCode >= EMPTY_TIME_VERSION
         val canApply: Boolean
             get() = hasRoot && moduleInstalled && !moduleDisabled && !removalPending &&
                 moduleVersionCode >= RESULT_PROTOCOL_VERSION
@@ -109,13 +113,15 @@ class MemoryDietRepository(
     }
 
     /**
-     * Slab 回収操作の実行結果。
+     * Slab 回収と ZRAM の断片化解消の実行結果。
      */
     data class SlabDropResult(
         val success: Boolean,
         val freedKb: Long,
         val afterKb: Long,
         val error: String = "",
+        val zramFreedKb: Long = 0L,
+        val availGainedKb: Long = 0L,
     )
 
     /**
@@ -143,15 +149,22 @@ class MemoryDietRepository(
             echo "VM_VFS=${'$'}(sysctl -n vm.vfs_cache_pressure 2>/dev/null)"
             echo "VM_PAGE_CLUSTER=${'$'}(sysctl -n vm.page-cluster 2>/dev/null)"
             if [ -r /sys/kernel/mm/transparent_hugepage/enabled ]; then echo "THP_RAW=${'$'}(cat /sys/kernel/mm/transparent_hugepage/enabled 2>/dev/null)"; fi
-            if ! dumpsys activity settings 2>/dev/null | awk -F '[[:space:]]*=[[:space:]]*' '
+            limits=${'$'}(dumpsys activity settings 2>/dev/null | awk -F '[[:space:]]*=[[:space:]]*' '
               NF == 2 && $2 ~ /^-?[0-9]+[[:space:]]*$/ {
-                if ($1 ~ /^[[:space:]]*CUR_MAX_CACHED_PROCESSES$/) { print "MAX_CACHED=" ($2 + 0); found = 1 }
+                if ($1 ~ /^[[:space:]]*CUR_MAX_CACHED_PROCESSES$/) print "MAX_CACHED=" ($2 + 0)
                 if ($1 ~ /^[[:space:]]*CUR_MAX_EMPTY_PROCESSES$/) print "MAX_EMPTY=" ($2 + 0)
+                if ($1 ~ /^[[:space:]]*max_empty_time_millis$/ && $2 >= 0) printf "MAX_EMPTY_TIME_MS=%.0f\n", $2
               }
-              END { exit !found }
-            '; then
-              echo "MAX_CACHED=${'$'}(device_config get activity_manager max_cached_processes 2>/dev/null)"
-            fi
+            ')
+            printf '%s\n' "${'$'}limits"
+            case "${'$'}limits" in
+              *MAX_CACHED=*) ;;
+              *) echo "MAX_CACHED=${'$'}(device_config get activity_manager max_cached_processes 2>/dev/null)" ;;
+            esac
+            case "${'$'}limits" in
+              *MAX_EMPTY_TIME_MS=*) ;;
+              *) echo "MAX_EMPTY_TIME_MS=${'$'}(device_config get activity_manager max_empty_time_millis 2>/dev/null)" ;;
+            esac
             echo "TRACED_SVC=${'$'}(getprop init.svc.traced 2>/dev/null)"
             printf '\n%s\n' '$MARKER_BEGIN_CONF'
             if [ -f '$CONF_FILE' ]; then cat '$CONF_FILE' || exit 1; fi
@@ -222,7 +235,7 @@ class MemoryDietRepository(
         execute(resolveApplyInvocation("restore-stock"), RootShell.APPLY_TIMEOUT_MS)
 
     /**
-     * 不要な Slab（dentry/inode）のみを安全に解放する。
+     * 不要な Slab（dentry/inode）を解放し、対応端末では ZRAM の断片化も解消する。
      */
     fun dropSlab(): SlabDropResult {
         val result =
@@ -231,10 +244,15 @@ class MemoryDietRepository(
             return SlabDropResult(success = false, freedKb = 0L, afterKb = 0L, error = result.errorSummary())
         }
         val kv = parseKeyValues(result.stdout)
+        fun nonNegativeKb(key: String) = kv[key]?.toLongOrNull()?.takeIf { it >= 0L }
+        val before = nonNegativeKb("AVAIL_BEFORE_KB")
+        val after = nonNegativeKb("AVAIL_AFTER_KB")
         return SlabDropResult(
             success = true,
             freedKb = kv["SLAB_FREED_KB"]?.toLongOrNull() ?: 0L,
-            afterKb = kv["SLAB_AFTER_KB"]?.toLongOrNull() ?: 0L,
+            afterKb = nonNegativeKb("SLAB_AFTER_KB") ?: 0L,
+            zramFreedKb = nonNegativeKb("ZRAM_FREED_KB") ?: 0L,
+            availGainedKb = if (before != null && after != null) after - before else 0L,
         )
     }
 
@@ -246,6 +264,7 @@ class MemoryDietRepository(
         const val CONF_FILE = "$CONF_DIR/config.conf"
 
         private const val RESULT_PROTOCOL_VERSION = 111
+        private const val EMPTY_TIME_VERSION = 114
         private val SAFE_REASON_REGEX = Regex("^[a-zA-Z0-9_-]{1,32}$")
 
         private const val MARKER_BEGIN_CONF = "===BEGIN_CONF==="
@@ -352,6 +371,7 @@ class MemoryDietRepository(
                 zram,
                 cacheReverted = fields["CACHE_RESULT"] == "REVERTED",
                 cacheFailed = fields["CACHE_RESULT"] == "FAILED",
+                emptyTimeFailed = fields["EMPTY_TIME_RESULT"] == "FAILED",
             )
         }
 
@@ -416,6 +436,8 @@ class MemoryDietRepository(
                 liveThpMode = activeThp,
                 liveMaxCached = kv["MAX_CACHED"].orEmpty(),
                 liveMaxEmpty = kv["MAX_EMPTY"].orEmpty(),
+                liveMaxEmptyTimeMillis = kv["MAX_EMPTY_TIME_MS"]?.toLongOrNull()
+                    ?.takeIf { it >= 0L }?.toString().orEmpty(),
                 liveTracedState = kv["TRACED_SVC"].orEmpty(),
                 config = MemoryDietConfig.parse(confBuilder.toString()),
                 lastApplyLog = logBuilder.toString().trim(),

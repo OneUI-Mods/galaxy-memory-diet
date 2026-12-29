@@ -24,8 +24,10 @@ class MemoryDietRepositoryTest {
             """
             MAX_CACHED=1026
             MAX_EMPTY=512
+            MAX_EMPTY_TIME_MS=3600000000
             ===BEGIN_CONF===
             max_cached_processes=64
+            max_empty_time_millis=172800000
             ===END_CONF===
             ===BEGIN_LOG===
             max_cached_processes: auto-reverted to stock (requested=64 caused CUR_MAX_EMPTY_PROCESSES=2 < 8)
@@ -34,7 +36,106 @@ class MemoryDietRepositoryTest {
         )
         assertEquals("1026", snapshot.liveMaxCached)
         assertEquals("512", snapshot.liveMaxEmpty)
+        assertEquals("3600000000", snapshot.liveMaxEmptyTimeMillis)
+        assertEquals(172_800_000L, snapshot.config.maxEmptyTimeMillis)
         assertEquals(64, snapshot.config.maxCachedProcesses)
+    }
+
+    @Test
+    fun snapshotScript_prefersLiveTimeAndFallsBackIndependentlyOfCachedLimit() {
+        fun snapshot(settings: String): DeviceSnapshot {
+            val repository = MemoryDietRepository { script, timeout ->
+                val mocks = """
+                    id() { echo 0; }
+                    sysctl() { :; }
+                    getprop() { :; }
+                    dumpsys() { echo '$settings'; }
+                    device_config() {
+                      case "$3" in
+                        max_empty_time_millis) echo 172800000 ;;
+                        max_cached_processes) echo 64 ;;
+                      esac
+                    }
+                """.trimIndent()
+                RootShell.execute(listOf("sh", "-c", "$mocks\n$script"), timeout)
+            }
+            return (repository.loadSnapshot() as MemoryDietRepository.Loaded).snapshot
+        }
+        val live = snapshot("  max_empty_time_millis = 3600000000 ")
+        assertEquals("3600000000", live.liveMaxEmptyTimeMillis)
+        assertEquals("64", live.liveMaxCached)
+        val fallback = snapshot("CUR_MAX_CACHED_PROCESSES=1026\nmax_empty_time_millis=unknown")
+        assertEquals("1026", fallback.liveMaxCached)
+        assertEquals("172800000", fallback.liveMaxEmptyTimeMillis)
+        for (value in listOf("null", "-1", "", "9223372036854775808")) {
+            assertEquals("", parseSnapshotOutput("MAX_EMPTY_TIME_MS=$value").liveMaxEmptyTimeMillis)
+        }
+        assertEquals("", parseSnapshotOutput("").liveMaxEmptyTimeMillis)
+    }
+
+    @Test
+    fun dropSlab_parsesCompactionAndSignedAvailableDelta() {
+        val repository = MemoryDietRepository { script, _ ->
+            assertTrue(script.contains("'drop-slab'"))
+            RootShell.Result(
+                0,
+                "SLAB_FREED_KB=4096\nSLAB_AFTER_KB=8192\nZRAM_FREED_KB=512000\n" +
+                    "AVAIL_BEFORE_KB=4294967296\nAVAIL_AFTER_KB=4295483392\n",
+                "", false,
+            )
+        }
+        val result = repository.dropSlab()
+        assertTrue(result.success)
+        assertEquals(4096L, result.freedKb)
+        assertEquals(8192L, result.afterKb)
+        assertEquals(512000L, result.zramFreedKb)
+        assertEquals(516096L, result.availGainedKb)
+        val decrease = MemoryDietRepository { _, _ ->
+            RootShell.Result(0, "AVAIL_BEFORE_KB=4096\nAVAIL_AFTER_KB=1024", "", false)
+        }.dropSlab()
+        assertEquals(-3072L, decrease.availGainedKb)
+    }
+
+    @Test
+    fun dropSlab_legacyIncompleteAndInvalidMeasurementsAreSafe() {
+        for (extra in listOf(
+            "", "AVAIL_AFTER_KB=100", "AVAIL_BEFORE_KB=200",
+            "ZRAM_FREED_KB=-1\nAVAIL_BEFORE_KB=-1\nAVAIL_AFTER_KB=9223372036854775807",
+            "ZRAM_FREED_KB=9223372036854775808\nAVAIL_BEFORE_KB=123\nAVAIL_AFTER_KB=bad",
+        )) {
+            val result = MemoryDietRepository { _, _ ->
+                RootShell.Result(0, "SLAB_FREED_KB=2048\nSLAB_AFTER_KB=4096\n$extra", "", false)
+            }.dropSlab()
+            assertTrue(result.success)
+            assertEquals(2048L, result.freedKb)
+            assertEquals(0L, result.zramFreedKb)
+            assertEquals(0L, result.availGainedKb)
+        }
+    }
+
+    @Test
+    fun emptyTimeResult_distinguishesFailureFromLegacyModule() {
+        assertFalse(installed.copy(moduleVersionCode = 113).supportsEmptyTime)
+        assertTrue(installed.copy(moduleVersionCode = 114).supportsEmptyTime)
+        for (field in listOf("", "EMPTY_TIME_RESULT=APPLIED", "EMPTY_TIME_RESULT=FAILED")) {
+            val result = MemoryDietRepository.parseApplyResult(
+                RootShell.Result(0, "ZRAM_RESULT=UNCHANGED\nCACHE_RESULT=APPLIED\n$field", "", false),
+            )
+            assertEquals(field.endsWith("FAILED"), result.emptyTimeFailed)
+            assertEquals(!result.emptyTimeFailed, result.success)
+            assertFalse(result.cacheFailed)
+        }
+    }
+
+    @Test
+    fun compactStatusValues_keepFractionalDaysAndSmallGains() {
+        assertEquals("30m", formatEmptyTime(1_800_000L))
+        assertEquals("6h", formatEmptyTime(21_600_000L))
+        assertEquals("2d", formatEmptyTime(172_800_000L))
+        assertEquals("41.7d", formatEmptyTime(3_600_000_000L))
+        assertEquals("0 MB", formatReclaimedKb(-10L))
+        assertEquals("4 KB", formatReclaimedKb(4L))
+        assertEquals("500 MB", formatReclaimedKb(512_000L))
     }
 
     @Test
@@ -195,10 +296,14 @@ class MemoryDietRepositoryTest {
             assertTrue(script.contains("${MemoryDietRepository.MOD_DIR}/remove"))
             assertTrue(script.contains("${MemoryDietRepository.MOD_UPDATE_DIR}/remove"))
             assertTrue(script.contains("/apply.sh\" 'app' save <<'GMD_EOF'\n"))
+            assertTrue(script.contains("max_empty_time_millis=172800000\n"))
             assertTrue(script.endsWith("ram_only_zram=1\nGMD_EOF\n"))
             RootShell.Result(0, "ZRAM_RESULT=DEFERRED", "", false)
         }
-        val result = repository.saveAndApply(MemoryDietConfig(ramOnlyZram = true), "invalid reason")
+        val result = repository.saveAndApply(
+            MemoryDietConfig(ramOnlyZram = true, maxEmptyTimeMillis = 172_800_000L),
+            "invalid reason",
+        )
         assertEquals(ZramResult.DEFERRED, result.zram)
     }
 }

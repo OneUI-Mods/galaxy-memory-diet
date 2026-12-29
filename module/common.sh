@@ -84,22 +84,37 @@ read_config() {
     vm_page_cluster_zero=1
     thp_madvise=1
     max_cached_processes=0
+    max_empty_time_millis=0
     disable_bg_tracing=1
     ram_only_zram=0
     [ -f "$CONF_FILE" ] || return 0
     [ -r "$CONF_FILE" ] || return 1
-    while IFS='=' read -r raw_k raw_v || [ -n "$raw_k" ]; do
-        strip_spaces "$raw_k"
+    # read の IFS に '=' を指定すると不正な末尾の '=' が消えるため、最初の '=' で分割する。
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in *=*) ;; *) continue ;; esac
+        strip_spaces "${line%%=*}"
         key=$compact
-        strip_spaces "${raw_v%%#*}"
+        raw_v=${line#*=}
+        raw_v=${raw_v%%#*}
+        strip_spaces "$raw_v"
         value=$compact
         case "$key" in
             zram_algo)
                 case "$value" in lz4|zstd|lzo-rle|lzo|keep) zram_algo=$value ;; esac
                 ;;
-            vm_swappiness|vm_vfs_cache_pressure|max_cached_processes)
+            vm_swappiness|vm_vfs_cache_pressure|max_cached_processes|max_empty_time_millis)
                 case "$value" in ''|*[!0-9]*) continue ;; esac
                 while [ "${value#0}" != "$value" ] && [ "$value" != 0 ]; do value=${value#0}; done
+                if [ "$key" = max_empty_time_millis ]; then
+                    case "$raw_v" in *[0-9][[:space:]]*[0-9]*) continue ;; esac
+                    # mksh の符号付き 32 bit 演算を避け、10 桁のときだけ上限を判定する。
+                    [ "${#value}" -le 10 ] || continue
+                    if [ "${#value}" -eq 10 ]; then
+                        case "$value" in [12]*|3[0-5]*|3600000000) ;; *) continue ;; esac
+                    fi
+                    max_empty_time_millis=$value
+                    continue
+                fi
                 [ "${#value}" -le 4 ] || continue
                 case "$key" in
                     vm_swappiness) [ "$value" -le 130 ] && vm_swappiness=$value ;;

@@ -41,9 +41,9 @@
     <string name="label_zram">ZRAM（演算法 / 壓縮率 / 實體使用）</string>
     <string name="label_slab">Slab / PageTables / THP</string>
     <string name="label_vm">VM（swappiness / vfs / page-cluster）</string>
-    <string name="label_cached_trace">快取上限 / 背景 Perfetto</string>
-    <string name="cached_empty_trace">%1$s (empty %2$s) / %3$s</string>
-    <string name="cached_trace">%1$s / %2$s</string>
+    <string name="label_cached_trace">快取上限 / 空行程保留時間 / Perfetto</string>
+    <string name="cached_empty_trace">%1$s (空行程 %2$s) / %3$s / %4$s</string>
+    <string name="cached_trace">%1$s / %2$s / %3$s</string>
     <string name="value_unknown">—</string>
     <string name="value_not_installed">未安裝</string>
     <string name="value_disabled">已停用</string>
@@ -66,6 +66,15 @@
     <string name="label_max_cached">快取程序上限（建議使用預設自動調整）</string>
     <string name="cached_stock">預設（建議）</string>
 
+    <string name="label_empty_time">空行程保留時間 (max_empty_time_millis)</string>
+    <string name="empty_time_desc">預設由 One UI 管理。縮短時間可讓系統提早結束閒置的空行程，應用程式可能需要更常重新載入。</string>
+    <string name="empty_time_stock">預設</string>
+    <string name="empty_time_30m">30 分鐘</string>
+    <string name="empty_time_6h">6 小時</string>
+    <string name="empty_time_1d">1 天</string>
+    <string name="empty_time_2d">2 天（建議）</string>
+    <string name="empty_time_7d">7 天</string>
+
     <string name="section_toggles_title">個別最佳化開關</string>
     <string name="section_toggles_desc">皆為不削減任何功能的安全核心選項，切換後即時生效並於重開機後保留。</string>
     <string name="feat_thp_title">將 THP 限制為 madvise</string>
@@ -81,11 +90,13 @@
     <string name="log_empty">尚無套用記錄。</string>
 
     <string name="btn_reapply">立即重新套用</string>
-    <string name="btn_drop_slab">回收 Slab</string>
-    <string name="btn_restore">移除前還原快取上限與追蹤設定</string>
+    <string name="btn_drop_slab">回收 Slab 和 ZRAM</string>
+    <string name="btn_drop_slab_legacy">回收 Slab</string>
+    <string name="btn_restore">移除前還原永久設定</string>
     <string name="footer_safety_note">移除模組前，請先透過套用記錄下方的按鈕還原永久設定。</string>
     <string name="msg_restoring">正在還原永久設定…</string>
-    <string name="msg_restored">已確認解除快取上限覆寫並於下次開機恢復追蹤功能。請移除模組並重新啟動裝置。</string>
+    <string name="msg_restored">已將快取上限和保留時間還原為預設值，並啟用下次開機時的追蹤。請移除模組並重新啟動裝置。</string>
+    <string name="msg_restored_legacy">已確認解除快取上限覆寫並於下次開機恢復追蹤功能。請移除模組並重新啟動裝置。</string>
     <string name="msg_restore_failed">無法驗證還原狀態。移除前請檢查記錄並重試。</string>
     <string name="msg_module_apply_failed">模組已安裝，但套用設定失敗。%1$s</string>
 
@@ -97,10 +108,13 @@
     <string name="msg_zram_failed">ZRAM 切換失敗。請在記錄中確認復原結果。</string>
     <string name="msg_zram_unknown">無法確認 ZRAM 套用結果。</string>
     <string name="msg_apply_timeout">套用請求逾時。請稍候再重新整理狀態。</string>
+    <string name="msg_empty_time_failed">無法套用空行程保留時間。</string>
     <string name="msg_cache_failed">無法確認快取程序上限是否套用成功。</string>
     <string name="msg_cached_reverted">由於空程序上限低於 8，已將快取上限恢復為預設值。</string>
     <string name="msg_apply_failed">套用失敗：%1$s</string>
-    <string name="msg_dropping_slab">正在回收閒置 Slab（dentry/inode）快取…</string>
-    <string name="msg_slab_freed">已釋放 %1$d MB Slab（目前 Slab：%2$d MB）</string>
+    <string name="msg_dropping_slab">正在回收 Slab 並重整 ZRAM 碎片…</string>
+    <string name="msg_dropping_slab_legacy">正在回收閒置 Slab（dentry/inode）快取…</string>
+    <string name="msg_slab_zram_freed">Slab 釋放了 %1$s，重整 ZRAM 碎片釋放了 %2$s。</string>
+    <string name="msg_slab_freed">已釋放 %1$s Slab（目前 Slab：%2$d MB）</string>
     <string name="msg_slab_no_change">沒有可回收的額外 Slab（目前 Slab：%1$d MB）</string>
 </resources>

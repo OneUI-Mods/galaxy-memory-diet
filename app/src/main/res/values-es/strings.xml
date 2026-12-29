@@ -41,9 +41,9 @@
     <string name="label_zram">ZRAM (Algoritmo / Relación / Físico)</string>
     <string name="label_slab">Slab / PageTables / THP</string>
     <string name="label_vm">VM (swappiness / vfs / page-cluster)</string>
-    <string name="label_cached_trace">Límite en caché / Perfetto en 2.º plano</string>
-    <string name="cached_empty_trace">%1$s (empty %2$s) / %3$s</string>
-    <string name="cached_trace">%1$s / %2$s</string>
+    <string name="label_cached_trace">Límite de caché / Retención de procesos vacíos / Perfetto</string>
+    <string name="cached_empty_trace">%1$s (vacíos %2$s) / %3$s / %4$s</string>
+    <string name="cached_trace">%1$s / %2$s / %3$s</string>
     <string name="value_unknown">—</string>
     <string name="value_not_installed">No instalado</string>
     <string name="value_disabled">Desactivado</string>
@@ -66,6 +66,15 @@
     <string name="label_max_cached">Límite de procesos en caché (Automático recomendado)</string>
     <string name="cached_stock">Original (Recomendado)</string>
 
+    <string name="label_empty_time">Retención de procesos vacíos (max_empty_time_millis)</string>
+    <string name="empty_time_desc">De forma predeterminada, One UI decide el plazo. Si lo acortas, el sistema cerrará antes los procesos vacíos y las apps podrían recargarse con más frecuencia.</string>
+    <string name="empty_time_stock">Original</string>
+    <string name="empty_time_30m">30 min</string>
+    <string name="empty_time_6h">6 horas</string>
+    <string name="empty_time_1d">1 día</string>
+    <string name="empty_time_2d">2 días (recomendado)</string>
+    <string name="empty_time_7d">7 días</string>
+
     <string name="section_toggles_title">Optimizaciones individuales</string>
     <string name="section_toggles_desc">Ajustes seguros del kernel sin perder funciones. Se aplican al instante y se mantienen tras reiniciar.</string>
     <string name="feat_thp_title">Restringir THP a madvise</string>
@@ -81,11 +90,13 @@
     <string name="log_empty">Aún no hay registros de aplicación.</string>
 
     <string name="btn_reapply">Reaplicar ahora</string>
-    <string name="btn_drop_slab">Liberar Slab</string>
-    <string name="btn_restore">Restaurar caché y rastreo antes de eliminar</string>
+    <string name="btn_drop_slab">Liberar Slab y ZRAM</string>
+    <string name="btn_drop_slab_legacy">Liberar Slab</string>
+    <string name="btn_restore">Restaurar ajustes persistentes antes de eliminar</string>
     <string name="footer_safety_note">Antes de eliminar el módulo, restaura los ajustes persistentes con el botón debajo del registro.</string>
     <string name="msg_restoring">Restaurando ajustes persistentes…</string>
-    <string name="msg_restored">Se confirmó la eliminación del límite de caché y la reactivación del rastreo para el próximo inicio. Elimina el módulo y reinicia.</string>
+    <string name="msg_restored">Se restablecieron el límite de caché y el tiempo de retención. El rastreo se activará en el próximo inicio. Elimina el módulo y reinicia.</string>
+    <string name="msg_restored_legacy">Se confirmó la eliminación del límite de caché y la reactivación del rastreo para el próximo inicio. Elimina el módulo y reinicia.</string>
     <string name="msg_restore_failed">No se pudo verificar la restauración. Revisa el registro y reintenta antes de eliminar.</string>
     <string name="msg_module_apply_failed">El módulo se instaló, pero no se pudieron aplicar los ajustes. %1$s</string>
 
@@ -97,10 +108,13 @@
     <string name="msg_zram_failed">Error al cambiar ZRAM. Revisa el resultado de la recuperación en el registro.</string>
     <string name="msg_zram_unknown">No se pudo confirmar el resultado de ZRAM.</string>
     <string name="msg_apply_timeout">La solicitud agotó el tiempo. Espera un momento y actualiza el estado.</string>
+    <string name="msg_empty_time_failed">No se pudo aplicar el tiempo de retención de procesos vacíos.</string>
     <string name="msg_cache_failed">No se pudo verificar el límite de procesos en caché.</string>
     <string name="msg_cached_reverted">Se restauró el límite original porque el tope de procesos vacíos quedó por debajo de 8.</string>
     <string name="msg_apply_failed">Error al aplicar: %1$s</string>
-    <string name="msg_dropping_slab">Recuperando cachés Slab innecesarios (dentry/inode)…</string>
-    <string name="msg_slab_freed">Se liberaron %1$d MB de Slab (Slab actual: %2$d MB)</string>
+    <string name="msg_dropping_slab">Liberando Slab y compactando ZRAM…</string>
+    <string name="msg_dropping_slab_legacy">Recuperando cachés Slab innecesarios (dentry/inode)…</string>
+    <string name="msg_slab_zram_freed">Se liberaron %1$s de Slab y %2$s al compactar ZRAM.</string>
+    <string name="msg_slab_freed">Se liberaron %1$s de Slab (Slab actual: %2$d MB)</string>
     <string name="msg_slab_no_change">No había exceso de Slab para liberar (Slab actual: %1$d MB)</string>
 </resources>

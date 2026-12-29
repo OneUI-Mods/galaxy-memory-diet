@@ -11,6 +11,7 @@ data class MemoryDietConfig(
     val vmPageClusterZero: Boolean = DEFAULT_PAGE_CLUSTER_ZERO,
     val thpMadvise: Boolean = DEFAULT_THP_MADVISE,
     val maxCachedProcesses: Int = DEFAULT_MAX_CACHED_PROCESSES,
+    val maxEmptyTimeMillis: Long = DEFAULT_MAX_EMPTY_TIME_MILLIS,
     val disableBgTracing: Boolean = DEFAULT_DISABLE_BG_TRACING,
     val ramOnlyZram: Boolean = DEFAULT_RAM_ONLY_ZRAM,
 ) {
@@ -37,6 +38,9 @@ data class MemoryDietConfig(
                 } else {
                     DEFAULT_MAX_CACHED_PROCESSES
                 },
+            maxEmptyTimeMillis = maxEmptyTimeMillis.takeIf {
+                it in MIN_MAX_EMPTY_TIME_MILLIS..MAX_MAX_EMPTY_TIME_MILLIS
+            } ?: DEFAULT_MAX_EMPTY_TIME_MILLIS,
             disableBgTracing = disableBgTracing,
             ramOnlyZram = ramOnlyZram,
         )
@@ -54,6 +58,7 @@ data class MemoryDietConfig(
             append("vm_page_cluster_zero=").append(if (safe.vmPageClusterZero) "1" else "0").append('\n')
             append("thp_madvise=").append(if (safe.thpMadvise) "1" else "0").append('\n')
             append("max_cached_processes=").append(safe.maxCachedProcesses).append('\n')
+            append("max_empty_time_millis=").append(safe.maxEmptyTimeMillis).append('\n')
             append("disable_bg_tracing=").append(if (safe.disableBgTracing) "1" else "0").append('\n')
             append("ram_only_zram=").append(if (safe.ramOnlyZram) "1" else "0").append('\n')
         }
@@ -73,6 +78,7 @@ data class MemoryDietConfig(
         const val DEFAULT_PAGE_CLUSTER_ZERO = true
         const val DEFAULT_THP_MADVISE = true
         const val DEFAULT_MAX_CACHED_PROCESSES = 0
+        const val DEFAULT_MAX_EMPTY_TIME_MILLIS = 0L
         const val DEFAULT_DISABLE_BG_TRACING = true
         const val DEFAULT_RAM_ONLY_ZRAM = false
 
@@ -82,6 +88,8 @@ data class MemoryDietConfig(
         const val MAX_VFS_CACHE_PRESSURE = 200
         const val MIN_MAX_CACHED_PROCESSES = 0
         const val MAX_MAX_CACHED_PROCESSES = 1026
+        const val MIN_MAX_EMPTY_TIME_MILLIS = 0L
+        const val MAX_MAX_EMPTY_TIME_MILLIS = 3_600_000_000L
 
         private val WHITESPACE_REGEX = Regex("[\\s\\r]+")
 
@@ -102,6 +110,7 @@ data class MemoryDietConfig(
             var pageClusterZero = DEFAULT_PAGE_CLUSTER_ZERO
             var thpMadvise = DEFAULT_THP_MADVISE
             var maxCached = DEFAULT_MAX_CACHED_PROCESSES
+            var maxEmptyTimeMillis = DEFAULT_MAX_EMPTY_TIME_MILLIS
             var disableBgTracing = DEFAULT_DISABLE_BG_TRACING
             var ramOnlyZram = DEFAULT_RAM_ONLY_ZRAM
 
@@ -111,7 +120,8 @@ data class MemoryDietConfig(
                 if (eqIdx <= 0) continue
 
                 val key = clean.substring(0, eqIdx).replace(WHITESPACE_REGEX, "")
-                val value = clean.substring(eqIdx + 1).replace(WHITESPACE_REGEX, "")
+                val rawValue = clean.substring(eqIdx + 1)
+                val value = if (key == "max_empty_time_millis") rawValue.trim() else rawValue.replace(WHITESPACE_REGEX, "")
                 if (key.isEmpty() || value.isEmpty()) continue
 
                 when (key) {
@@ -129,6 +139,10 @@ data class MemoryDietConfig(
                     "max_cached_processes" ->
                         parseIntInRange(value, MIN_MAX_CACHED_PROCESSES, MAX_MAX_CACHED_PROCESSES)
                             ?.let { maxCached = it }
+                    "max_empty_time_millis" ->
+                        parseUnsignedLong(value)
+                            ?.takeIf { it in MIN_MAX_EMPTY_TIME_MILLIS..MAX_MAX_EMPTY_TIME_MILLIS }
+                            ?.let { maxEmptyTimeMillis = it }
                     "disable_bg_tracing" ->
                         if (value == "0" || value == "1") disableBgTracing = value == "1"
                     "ram_only_zram" ->
@@ -143,15 +157,16 @@ data class MemoryDietConfig(
                 vmPageClusterZero = pageClusterZero,
                 thpMadvise = thpMadvise,
                 maxCachedProcesses = maxCached,
+                maxEmptyTimeMillis = maxEmptyTimeMillis,
                 disableBgTracing = disableBgTracing,
                 ramOnlyZram = ramOnlyZram,
             ).normalized()
         }
 
-        private fun parseIntInRange(raw: String, min: Int, max: Int): Int? {
-            if (raw.isEmpty() || !raw.all { it in '0'..'9' }) return null
-            val parsed = raw.toIntOrNull() ?: return null
-            return parsed.takeIf { it in min..max }
-        }
+        private fun parseUnsignedLong(raw: String): Long? =
+            if (raw.all { it in '0'..'9' }) raw.toLongOrNull() else null
+
+        private fun parseIntInRange(raw: String, min: Int, max: Int): Int? =
+            parseUnsignedLong(raw)?.takeIf { it in min..max }?.toInt()
     }
 }

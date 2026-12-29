@@ -16,11 +16,11 @@ Biasanya tidak diperlukan reboot atau pemasangan ZIP terpisah. Untuk pemasangan 
 
 ## Sebelum menghapus modul
 
-1. Setelah Android menyala, ketuk **Pulihkan batas cache dan pelacakan sebelum menghapus** di bawah log pada Galaxy Memory Diet. Jika penghapusan sudah dijadwalkan, batalkan dulu di pengelola root lalu ketuk **Segarkan** di aplikasi.
-2. Tunggu konfirmasi bahwa penimpaan batas cache telah dihapus dan pelacakan diaktifkan kembali untuk boot berikutnya. Aplikasi membaca ulang `device_config` dan `persist.traced.enable` lalu mencatat hasilnya di log. Jika gagal, coba lagi sebelum menghapus.
+1. Setelah Android menyala, ketuk **Pulihkan setelan permanen sebelum menghapus modul** di bawah log pada Galaxy Memory Diet. Jika penghapusan sudah dijadwalkan, batalkan dulu di pengelola root lalu ketuk **Segarkan** di aplikasi.
+2. Tunggu konfirmasi bahwa batas cache dan masa simpan proses kosong telah kembali ke nilai bawaan dan pelacakan diaktifkan kembali untuk boot berikutnya. Aplikasi membaca ulang `device_config` dan `persist.traced.enable` lalu mencatat hasilnya di log. Jika gagal, coba lagi sebelum menghapus.
 3. Hapus modul melalui pengelola root lalu mulai ulang perangkat. Pengaturan sementara VM dan THP akan kembali ke bawaan saat boot.
 
-Saat boot awal, `uninstall.sh` hanya menghapus berkas konfigurasi dan penanda migrasi. Melewati langkah pemulihan dapat meninggalkan penimpaan cache dan pelacakan permanen.
+Saat boot awal, `uninstall.sh` hanya menghapus berkas konfigurasi dan penanda migrasi. Melewati langkah pemulihan dapat meninggalkan perubahan permanen pada batas cache, masa simpan proses kosong, dan pelacakan.
 
 ## Fitur utama
 
@@ -40,10 +40,14 @@ Saat boot awal, `uninstall.sh` hanya menghapus berkas konfigurasi dan penanda mi
   - Default adalah **Bawaan (Disarankan)** (`max_cached_processes=0`) agar One UI mengelola otomatis. Pilihan manual: `64`, `96`, `128`, `256`.
   - Pada peningkatan pertama dari versi lama, nilai default lama `48` dimigrasikan ke `0`; pengaturan manual tetap dipertahankan.
   - Untuk mencegah siklus penghentian dan mulai ulang proses oleh DHA One UI 9, perilaku bawaan dipulihkan jika `CUR_MAX_EMPTY_PROCESSES < 8` terdeteksi setelah batas berlaku. Jika empat pemeriksaan gagal memastikan batas baru, penimpaan dihapus dan kegagalan dicatat di `last_apply.log`.
+- **Masa simpan proses kosong** (v1.0.14)
+  - **Bawaan** (`max_empty_time_millis=0`) menghapus setelan khusus di `activity_manager` dan menyerahkan pengaturan ke One UI. Pilih 30 menit, 6 jam, 1 hari, **2 hari (disarankan)**, atau 7 hari. Durasi yang lebih singkat mengurangi waktu proses kosong menempati ZRAM, tetapi aplikasi mungkin lebih sering dimuat ulang.
+  - Modul menyimpan pilihan di `/data/adb/galaxy_memory_diet/config.conf` dan menerapkannya kembali saat boot. Nilai yang didukung berkisar dari `0` hingga `3600000000` ms. Untuk dua hari, gunakan `max_empty_time_millis=172800000`. Kartu status menampilkan nilai yang berlaku, misalnya `41.7d` untuk nilai bawaan pada perangkat uji One UI 9 atau `2d` untuk dua hari.
 - **Menghentikan Perfetto / atrace selalu aktif**
   - Menghentikan `traced` / `traced_probes` di latar belakang dan mengatur `debug.atrace.tags.enableflags` ke 0, menghemat sekitar 70 MB memori residen serta mengurangi beban pelacakan tiap bingkai.
-- **Pembersihan Slab satu ketukan & log penerapan**
-  - Membebaskan cache Slab dentry/inode (`drop_caches=2`) dengan aman dari aplikasi dan menampilkan memori yang dibebaskan beserta log terbaru.
+- **Bersihkan Slab dan ZRAM** (v1.0.14)
+  - Setelah membersihkan cache Slab dentry dan inode (`drop_caches=2`), modul menulis `1` ke `/sys/block/zram0/compact` pada perangkat yang mendukungnya. Pemadatan halaman zsmalloc tidak menutup aplikasi di swap atau mengubah kapasitas ZRAM, batas cache, maupun `vm.swappiness`.
+  - Jika nilai kolom ketiga `mm_stat` (`mem_used_total`) turun, aplikasi menampilkan jumlah memori yang dibebaskan dari Slab dan ZRAM secara terpisah. Satu pengujian pada S26 Ultra membebaskan sekitar 500 MB. Hasilnya bergantung pada fragmentasi. Perangkat tanpa dukungan pemadatan tetap dapat membersihkan Slab.
 - **Material 3 dan Material You**
   - Sakelar **Material You** mengganti tema secara instan antara Dynamic Color dari wallpaper (aktif) dan tema biru standar (nonaktif).
 - **Layar lisensi layar penuh**
@@ -70,7 +74,7 @@ Anda dapat mengganti bahasa khusus aplikasi melalui pengaturan bahasa per aplika
 Memerlukan Android SDK 37.2, Build Tools 37.0.0, JDK 17+, dan `python3` di `PATH` (digunakan untuk membuat ZIP bawaan saat build APK).
 
 ```bash
-./gradlew testDebugUnitTest lintDebug assembleRelease --no-daemon
+./gradlew --no-daemon -Dkotlin.compiler.execution.strategy=in-process :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 python3 scripts/build-zip.py
 ```
 
