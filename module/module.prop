@@ -1,6 +1,6 @@
 id=galaxy_memory_diet
 name=Galaxy Memory Diet
-version=v1.0.14
-versionCode=114
+version=v1.0.15
+versionCode=115
 author=ryuya
 description=ZRAM圧縮方式・SlabとZRAMの回収・VM・THP madvise・キャッシュ上限・空プロセス保持時間・常時Perfettoトレース停止を管理アプリから個別制御するKernelSUモジュール

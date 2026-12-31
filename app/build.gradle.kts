@@ -50,10 +50,10 @@ android {
 
     defaultConfig {
         applicationId = "net.ryuya_dev.galaxymemorydiet"
-        minSdk = 37
+        minSdk = 36
         targetSdk = 37
-        versionCode = 114
-        versionName = "1.0.14"
+        versionCode = 115
+        versionName = "1.0.15"
         require(versionCode == bundledModuleVersionCode && "v$versionName" == bundledModuleVersion) {
             "アプリと module.prop のバージョンが一致しません"
         }
