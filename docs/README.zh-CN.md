@@ -1,5 +1,9 @@
 # Galaxy Memory Diet
 
+[![GitHub stars](https://img.shields.io/github/stars/OneUI-Mods/galaxy-memory-diet?style=flat-square&color=e0a500)](https://github.com/OneUI-Mods/galaxy-memory-diet/stargazers)
+[![GitHub release downloads](https://img.shields.io/github/downloads/OneUI-Mods/galaxy-memory-diet/total?style=flat-square&color=007ec6)](https://github.com/OneUI-Mods/galaxy-memory-diet/releases)
+[![GitHub release](https://img.shields.io/github/v/release/OneUI-Mods/galaxy-memory-diet?style=flat-square&color=2da44e)](https://github.com/OneUI-Mods/galaxy-memory-diet/releases/latest)
+
 [日本語](../README.md) · [English](../README.en.md) · [한국어](README.ko.md) · **简体中文** · [繁體中文](README.zh-TW.md) · [Русский](README.ru.md) · [Português (Brasil)](README.pt-BR.md) · [Bahasa Indonesia](README.id.md) · [Türkçe](README.tr.md) · [Español](README.es.md)
 
 面向 Samsung Galaxy / One UI（Android 17 / API 37 及以上）的优化模块与 Material 3 管理应用，**在不精简系统功能的前提下降低内存占用并保持 Swap 响应速度**。支持 KernelSU、APatch 与 Magisk。
